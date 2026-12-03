@@ -109,6 +109,9 @@ th:first-child, td:first-child { text-align: left; }
 .parent ul { margin: 0; padding-left: 1.2em; }
 .danger { color: var(--stop); }
 hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
+.lvl { border-left: 14px solid color-mix(in srgb, var(--stop) calc(var(--lv) * 25%), var(--go)); min-height: 68px; }
+.steps { text-align: left; margin: 0; padding-left: 1.4em; font-size: 1.05rem; }
+.promise { background: var(--sun); color: var(--on-sun); border-radius: 16px; padding: 10px 14px; text-align: center; }
 @keyframes nudge { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 @keyframes glow { from { box-shadow: 0 0 0 0 var(--sun); } to { box-shadow: 0 0 0 6px var(--sun); } }
 @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
@@ -140,7 +143,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'e5', icon: '👕', label: 'パジャマに きがえ', min: 10 },
         { id: 'e6', icon: '🪥', label: 'はみがき', min: 5 },
         { id: 'e7', icon: '🛏️', label: 'おふとんに はいる', min: 5 } ] },
-      pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もんを でる', steps: [
+      pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もんを でる', promises: ['ほんは 1さつ えらんで おうちで よむ', 'ほんに「また あした」と いう', 'おむかえの ひとを みつけたら すぐ てを つなぐ'], steps: [
         { id: 'p1', icon: '📚', label: 'ほんに「また あした」', min: 1 },
         { id: 'p2', icon: '👋', label: 'せんせいに さようなら', min: 1 },
         { id: 'p3', icon: '👟', label: 'くつを はく', min: 2 },
@@ -155,7 +158,9 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function load() {
     try {
       var r = JSON.parse(localStorage.getItem(KEY));
-      if (r && r.routines) { var d = clone(DEF); for (var k in r) d[k] = r[k]; return d; }
+      if (r && r.routines) { var d = clone(DEF); for (var k in r) d[k] = r[k];
+        for (var q in DEF.routines) if (DEF.routines[q].promises && d.routines[q] && !d.routines[q].promises) d.routines[q].promises = DEF.routines[q].promises.slice();
+        return d; }
     } catch (e) {}
     return clone(DEF);
   }
@@ -216,14 +221,16 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       '<button class="tile" data-a="countdown"><span class="ico">⏳</span>もうすぐ おしまい</button>' +
       '<button class="tile" data-a="freeze"><span class="ico">🧊</span>ぴたっと ゲーム</button>' +
       '<button class="tile" data-a="order"><span class="ico">🔢</span>じゅんばん ゲーム</button>' +
-      '<button class="tile" data-a="breathe"><span class="ico">🎈</span>ふうせん こきゅう</button></div>' +
+      '<button class="tile" data-a="breathe"><span class="ico">🎈</span>ふうせん こきゅう</button>' +
+      '<button class="tile" data-a="feel"><span class="ico">🌡️</span>きもち おんどけい</button>' +
+      '<button class="tile" data-a="body"><span class="ico">🤸</span>からだ あそび</button></div>' +
       '<div class="grid2"><button class="tile" data-a="stickers"><span class="ico">⭐</span>シールちょう</button>' +
       '<button class="tile" id="parent-gate" data-a="gate"><span class="ico">🔧</span><span id="gate-text">おとなの ひと<br><span class="muted">ながおし</span></span></button></div>';
     return s;
   };
 
   /* ---- routine run ---- */
-  function startRun(k) {
+  function startRun(k, promise) {
     var r = S.routines[k]; if (!r || !r.steps.length) return;
     var now = Date.now(), sum = r.steps.reduce(function (a, x) { return a + x.min; }, 0) * 60000, goalAt = now + sum;
     if (r.goal) {
@@ -231,8 +238,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       var g = d.getTime() - now;
       if (g >= 120000 && g <= sum + 90 * 60000) goalAt = d.getTime(); // otherwise: practice run on the planned total
     }
-    S.run = { key: k, startAt: now, goalAt: goalAt, idx: 0, stepStart: now, durs: [] }; save();
-    wake(); chime(); go('run'); say('さいしょは、' + r.steps[0].label);
+    S.run = { key: k, startAt: now, goalAt: goalAt, idx: 0, stepStart: now, durs: [], promise: promise || null }; save();
+    wake(); chime(); go('run'); say((promise ? 'やくそくは、' + promise + '。' : '') + 'さいしょは、' + r.steps[0].label);
   }
   VIEWS.run = function () {
     var run = S.run, r = run && S.routines[run.key];
@@ -240,6 +247,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     var st = r.steps[run.idx], next = r.steps[run.idx + 1];
     var dots = r.steps.map(function (_, i) { return '<i class="' + (i < run.idx ? 'on' : '') + '"></i>'; }).join('');
     return '<div class="row spread"><h2>' + r.ico + ' ' + esc(r.name) + '</h2><span class="muted">' + esc(r.goalWord) + ' ' + hhmm(run.goalAt) + '</span></div>' +
+      (run.promise ? '<p class="promise">🤝 ' + esc(run.promise) + '</p>' : '') +
       '<div class="track"><span class="flag">🏁</span><span class="mover" id="clock">⏰</span><span class="mover" id="me">' + S.avatar + '</span></div>' +
       '<p class="muted center" id="left" style="text-align:center"></p>' +
       '<div class="panel stack center"><div class="dots">' + dots + '</div>' +
@@ -257,18 +265,75 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     run.idx++; run.stepStart = now;
     if (run.idx >= r.steps.length) {
       var onTime = now <= run.goalAt + 30000, d = dateKey();
-      (S.log[d] = S.log[d] || {})[run.key] = { onTime: onTime, at: now, face: null };
+      (S.log[d] = S.log[d] || {})[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null };
       S.run = null; save(); unwake(); chime();
       say(onTime ? 'やったね。じかん ぴったり。' : 'さいごまで できたね。');
-      go('done', { key: run.key, onTime: onTime, date: d });
+      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null });
     } else { save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render(); say('できたね。つぎは、' + r.steps[run.idx].label); }
   }
   VIEWS.done = function () {
     var r = S.routines[V.key];
     return '<div class="panel stack center"><div class="sticker">' + (V.onTime ? '⭐' : '🌈') + '</div>' +
       '<h1>' + (V.onTime ? 'じかん ぴったり！' : 'さいごまで できた！') + '</h1>' +
-      '<p>' + esc(r.name) + 'の シールを 1まい ゲット</p><hr><h2>いまの きもちは？</h2>' +
+      '<p>' + esc(r.name) + 'の シールを 1まい ゲット</p><hr>' +
+      (V.promise && V.kept == null ? '<h2>やくそく まもれた？</h2><p class="promise">🤝 ' + esc(V.promise) + '</p><div class="row" style="justify-content:center"><button class="sunbtn" data-a="kept" data-v="1">まもれた！</button><button class="ghost" data-a="kept" data-v="0">つぎは がんばる</button></div><hr>' : '') +
+      (V.kept === 1 ? '<p>🤝 やくそくも まもれた。かっこいい！</p>' : '') + '<h2>いまの きもちは？</h2>' +
       '<div class="row faces" style="justify-content:center"><button data-a="face" data-f="2" aria-label="うれしい">😄</button><button data-a="face" data-f="1" aria-label="ふつう">🙂</button><button data-a="face" data-f="0" aria-label="たいへんだった">😣</button></div></div>';
+  };
+
+  /* ---- choose one promise before a routine that has them (pickup) ---- */
+  VIEWS.promise = function () {
+    var r = S.routines[V.k], ps = (r.promises || []).filter(Boolean);
+    return back() + '<div class="panel stack center"><div style="font-size:4rem">🤝</div><h1>きょうの やくそくを ひとつ えらぼう</h1></div><div class="stack">' +
+      ps.map(function (t, i) { return '<button class="big" data-a="start" data-k="' + V.k + '" data-p="' + i + '"><span class="ico">⭐</span><span>' + esc(t) + '</span></button>'; }).join('') +
+      '<button class="ghost" data-a="start" data-k="' + V.k + '" data-p="-1">やくそく なしで はじめる</button></div>';
+  };
+
+  /* ---- feelings thermometer: how big is the feeling, then one thing to try ---- */
+  var FEEL = [
+    ['🌋', 'ばくはつ しそう', 'むねが どきどき、からだが あつい', 'hug'],
+    ['😠', 'ぷんぷん', 'てが ぐーに なる、こえが おおきく なる', 'calm'],
+    ['😟', 'もやもや', 'おなかが きゅっと する', 'breathe'],
+    ['🙂', 'ちょっと そわそわ', 'あしが うごきたがる', 'energy'],
+    ['😌', 'おだやか', 'からだが ふわっと らく', 'ok']];
+  VIEWS.feel = function () {
+    var s = back() + '<div class="panel stack"><h1>いまの きもちは どのくらい？</h1>' + FEEL.map(function (f, i) {
+      return '<button class="big lvl' + (V.lv === i ? ' now' : '') + '" data-a="lv" data-i="' + i + '" style="--lv:' + (4 - i) + '"><span class="ico">' + f[0] + '</span><span>' + f[1] + '</span></button>'; }).join('') + '</div>';
+    if (V.lv == null) return s;
+    var f = FEEL[V.lv], act = {
+      hug: '<p>おとなの ひとに ぎゅっと して もらおう。<br>それから いっしょに こきゅう。</p><button class="go" data-a="br-start">🎈 ふうせん こきゅう</button>',
+      calm: '<p>からだを つかって おちつこう。</p><button class="go" data-a="body" data-need="calm">🧘 からだで おちつく</button>',
+      breathe: '<p>ゆっくり いきを しよう。</p><button class="go" data-a="br-start">🎈 ふうせん こきゅう</button>',
+      energy: '<p>からだを うごかして すっきり しよう。</p><button class="go" data-a="body" data-need="energy">⚡ からだを うごかす</button>',
+      ok: '<p>いい かんじ。その ちょうしで いこう。</p><button class="go" data-a="home">ホームへ</button>' }[f[3]];
+    return s + '<div class="panel stack center" id="feel-act"><p class="muted">からだは こんな かんじ？</p><h2>' + f[2] + '</h2>' + act + '</div>';
+  };
+
+  /* ---- body play: one short off-screen activity for what the child needs now ---- */
+  var BODY = {
+    calm: { ico: '🧘', name: 'おちつく', list: [
+      { i: '🧱', n: 'かべ おし', t: 30, s: ['かべに りょうてを つく', 'ぎゅーっと 10 かぞえる あいだ おす', 'ふうっと ちからを ぬく。3かい やる'] },
+      { i: '🐢', n: 'かめに なる', t: 30, s: ['ひざを ついて まるく なる', 'こうらの なかで ゆっくり 3かい いきを する', 'そうっと かおを だす'] },
+      { i: '✊', n: 'ぎゅっと ぱっ', t: 30, s: ['りょうてを ぎゅっと にぎる', '5 かぞえたら ぱっと ひらく', '5かい やる'] },
+      { i: '🌈', n: 'にじ こきゅう', t: 45, s: ['うでを よこから うえへ あげながら すう', 'おろしながら はく', 'にじの いろを ひとつずつ いう'] } ] },
+    energy: { ico: '⚡', name: 'げんきを だす', list: [
+      { i: '🐻', n: 'くま あるき', t: 30, s: ['てと あしを ゆかに つく', 'おしりを あげて のっし のっし', 'へやの はしまで いって もどる'] },
+      { i: '🐸', n: 'かえる ジャンプ', t: 30, s: ['しゃがんで てを ゆかに', 'ぴょーんと とぶ', '10かい とべるかな'] },
+      { i: '🏃', n: 'その ばで かけあし', t: 30, s: ['その ばで はしる', 'ひざを たかく あげる', 'タイマーが おわるまで'] },
+      { i: '🫨', n: 'からだ ぶるぶる', t: 20, s: ['てを ぶるぶる', 'あしも ぶるぶる', 'さいごは ぜんぶ ぶるぶる'] } ] },
+    focus: { ico: '🎯', name: 'しゅうちゅう する', list: [
+      { i: '🙌', n: 'クロス タッチ', t: 40, s: ['みぎてで ひだりの ひざを タッチ', 'ひだりてで みぎの ひざを タッチ', 'ゆっくり こうたいに つづける'] },
+      { i: '♾️', n: 'そらに 8のじ', t: 30, s: ['ゆびで よこむきの 8を おおきく かく', 'あたまは うごかさず めで ゆびを おう', 'はんたいの てでも やる'] },
+      { i: '🖐️', n: 'ゆび タッチ', t: 30, s: ['おやゆびを ひとさしゆびから じゅんに タッチ', 'こゆびまで いったら もどる', 'りょうて いっしょに できるかな'] },
+      { i: '🦩', n: 'フラミンゴ', t: 30, s: ['かたあしで たつ', 'かべの 1かしょを じっと みる', '10 かぞえたら あしを かえる'] } ] } };
+  VIEWS.body = function () {
+    if (!V.need) return back() + '<div class="panel stack center"><div style="font-size:4rem">🤸</div><h1>いま どう したい？</h1></div><div class="stack">' +
+      Object.keys(BODY).map(function (k) { return '<button class="big" data-a="body" data-need="' + k + '"><span class="ico">' + BODY[k].ico + '</span><span>' + BODY[k].name + '</span></button>'; }).join('') + '</div>';
+    var a = BODY[V.need].list[V.ai];
+    if (V.end) return '<div class="panel stack center"><div class="sticker">💪</div><h1>できた！</h1><p>' + a.i + ' ' + a.n + '</p><button class="go" data-a="body" data-need="' + V.need + '">もう ひとつ</button></div>' + back('ホームへ');
+    return '<div class="panel stack center"><p class="muted">' + BODY[V.need].ico + ' ' + BODY[V.need].name + '</p><div class="pie" id="pie"><span>' + a.i + '</span></div><div class="step-name">' + a.n + '</div>' +
+      '<ol class="steps">' + a.s.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+      (V.until ? '<p class="muted">いっしょに やってみよう</p>' : '<button class="go" data-a="bd-go">はじめる</button><button class="ghost" data-a="body" data-need="' + V.need + '">べつのに する</button>') + '</div>' + back('やめる');
   };
 
   /* ---- "almost over" countdown: practice stopping play at a set time ---- */
@@ -373,6 +438,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
           '<button data-a="mv" data-k="' + k + '" data-i="' + i + '" data-d="1" aria-label="下へ"' + (i === r.steps.length - 1 ? ' disabled' : '') + '>↓</button>' +
           '<button data-a="del" data-k="' + k + '" data-i="' + i + '" class="danger">削除</button></div></div>';
       });
+      if (r.promises) s += '<hr><p><b>約束の候補</b>（始める前に子どもが 1 つ選びます。空欄にした候補は出ません）</p>' + [0, 1, 2].map(function (n) {
+        return '<input id="pr-' + k + '-' + n + '" data-c="promise" data-k="' + k + '" data-i="' + n + '" value="' + esc(r.promises[n] || '') + '" maxlength="30" aria-label="約束 ' + (n + 1) + '">'; }).join('');
       s += '<div class="row spread"><span class="muted">合計 ' + sum + ' 分</span><button class="mini" data-a="add" data-k="' + k + '">＋ ステップを追加</button></div></div>';
     });
     s += '<div class="panel stack"><h2>音と記録</h2>' +
@@ -402,6 +469,10 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       if (!V.said1 && V.total > 60000 && rem <= 60000) { V.said1 = true; beep(660, 0.2); say('あと 1ぷん'); }
       if ((el = document.getElementById('pie'))) el.style.setProperty('--p', 100 * rem / V.total);
       if ((el = document.getElementById('cd-text'))) el.textContent = rem > 60000 ? 'あと ' + Math.ceil(rem / 60000) + 'ふん' : 'あと ' + Math.ceil(rem / 1000) + 'びょう';
+    } else if (view === 'body' && V.until && !V.end) {
+      var br = V.until - now;
+      if (br <= 0) { V.end = true; chime(); say('できたね'); render(); return; }
+      if ((el = document.getElementById('pie'))) el.style.setProperty('--p', 100 * br / V.total);
     } else if (view === 'freeze' && (V.phase === 'move' || V.phase === 'stop')) {
       if (V.phase === 'move') {
         if (now >= V.nextNote) { beep(TUNE[V.note++ % TUNE.length], 0.16); V.nextNote = now + 260; }
@@ -436,7 +507,19 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     var a = b.dataset.a, k = b.dataset.k, i = +b.dataset.i, r = k && S.routines[k];
     if (a === 'home') { try { speechSynthesis.cancel(); } catch (x) {} go('home'); }
-    else if (a === 'start') startRun(k);
+    else if (a === 'start') {
+      var ps = (r.promises || []).filter(Boolean);
+      if (ps.length && b.dataset.p === undefined) go('promise', { k: k }); else startRun(k, ps[+b.dataset.p] || null);
+    }
+    else if (a === 'kept') { V.kept = +b.dataset.v; var ek = S.log[V.date] && S.log[V.date][V.key]; if (ek) { ek.kept = V.kept; save(); } if (V.kept) chime(); render(); }
+    else if (a === 'feel') go('feel');
+    else if (a === 'lv') { V.lv = i; render(); var fa = document.getElementById('feel-act'); if (fa && fa.scrollIntoView) fa.scrollIntoView({ block: 'center' }); say(FEEL[i][1]); }
+    else if (a === 'body') {
+      var need = b.dataset.need; if (!need) { go('body'); return; }
+      var n = BODY[need].list.length, ai = Math.floor(Math.random() * n); if (view === 'body' && V.need === need && ai === V.ai) ai = (ai + 1) % n;
+      go('body', { need: need, ai: ai }); say(BODY[need].list[ai].n);
+    }
+    else if (a === 'bd-go') { var act = BODY[V.need].list[V.ai]; V.total = act.t * 1000; V.until = Date.now() + V.total; wake(); beep(660, 0.2); render(); }
     else if (a === 'resume') { wake(); go('run'); }
     else if (a === 'stepdone') stepDone();
     else if (a === 'quit') { if (V.quit) { S.run = null; save(); unwake(); go('home'); } else { V.quit = true; render(); } }
@@ -466,6 +549,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (c === 'icon') r.steps[i].icon = e.target.value;
     else if (c === 'label') r.steps[i].label = e.target.value.trim() || 'ステップ';
     else if (c === 'min') r.steps[i].min = Math.max(1, Math.min(90, Math.round(+e.target.value) || 1));
+    else if (c === 'promise') r.promises[i] = e.target.value.trim();
     else if (c === 'voice') S.settings.voice = e.target.checked;
     else if (c === 'sound') S.settings.sound = e.target.checked;
     save(); if (c === 'min') render();
