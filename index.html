@@ -109,6 +109,7 @@ th:first-child, td:first-child { text-align: left; }
 .parent label.row { flex-wrap: nowrap; white-space: nowrap; }
 .parent label.row.wrap { white-space: normal; }
 .parent .ops button, .parent .mini { white-space: nowrap; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.9rem; }
+.parent textarea { width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 12px/1.4 ui-monospace, monospace; word-break: break-all; }
 .parent li { margin-bottom: 8px; }
 .parent ul { margin: 0; padding-left: 1.2em; }
 .danger { color: var(--stop); }
@@ -160,18 +161,24 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   var ORDER = ['morning', 'evening', 'pickup'];
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  // Fill in whatever a saved or imported state lacks, so older data keeps working after new features are added.
+  function hydrate(r) {
+    if (!r || typeof r !== 'object' || !r.routines) return null;
+    for (var n = 0; n < ORDER.length; n++) { var rt = r.routines[ORDER[n]]; if (!rt || !Array.isArray(rt.steps)) return null; }
+    var d = clone(DEF); for (var k in r) if (k in DEF) d[k] = r[k];
+    for (var q in DEF.routines) {
+      var dr = d.routines[q], df = DEF.routines[q];
+      if (df.promises && !dr.promises) dr.promises = df.promises.slice();
+      if (!dr.extra) { dr.extra = clone(df.extra); dr.steps.forEach(function (st) { if (st.flex === undefined && (st.id === 'm3' || st.id === 'e3')) st.flex = true; }); }
+    }
+    return d;
+  }
   function load() {
-    try {
-      var r = JSON.parse(localStorage.getItem(KEY));
-      if (r && r.routines) { var d = clone(DEF); for (var k in r) d[k] = r[k];
-        for (var q in DEF.routines) if (DEF.routines[q].promises && d.routines[q] && !d.routines[q].promises) d.routines[q].promises = DEF.routines[q].promises.slice();
-        for (var q2 in DEF.routines) { var dr = d.routines[q2]; if (!dr) continue;
-          if (!dr.extra) { dr.extra = clone(DEF.routines[q2].extra);
-            dr.steps.forEach(function (st) { if (st.flex === undefined && (st.id === 'm3' || st.id === 'e3')) st.flex = true; }); } }
-        return d; }
-    } catch (e) {}
+    try { var d = hydrate(JSON.parse(localStorage.getItem(KEY))); if (d) return d; } catch (e) {}
     return clone(DEF);
   }
+  function storageOk() { try { localStorage.setItem(KEY + '-probe', '1'); localStorage.removeItem(KEY + '-probe'); return true; } catch (e) { return false; } }
+  function exportText() { var c = clone(S); c.run = null; return JSON.stringify(c); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var S = load();
   var app = document.getElementById('app');
@@ -550,6 +557,14 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       '<label class="row wrap"><input type="checkbox" id="set-sound" data-c="sound"' + (S.settings.sound ? ' checked' : '') + '> 効果音を鳴らす</label>' +
       '<p class="muted">設定とシールはこの端末のブラウザにだけ保存されます。別の端末には引き継がれず、ブラウザのデータを消すと消えます。</p>' +
       '<button class="mini danger" data-a="reset">' + (V.reset ? 'もう一度押すと、すべて初期状態に戻ります' : 'すべて初期状態に戻す') + '</button></div>';
+    s += '<div class="panel stack"><h2>バックアップ</h2>' +
+      '<p class="' + (storageOk() ? 'muted' : 'danger') + '">' + (storageOk() ? 'この端末のブラウザに保存できています。' : 'このブラウザでは保存ができません（プライベートウィンドウなど）。閉じると記録が消えます。') + '</p>' +
+      '<p class="muted">設定とシールの記録を 1 つの文字列にします。メモアプリなどに貼り付けて保管しておくと、別の端末やブラウザに移したり、消えたときに戻したりできます。</p>' +
+      '<button class="mini" data-a="bk-out">書き出す</button>' +
+      (V.bk ? '<textarea id="bk-text" readonly rows="5" aria-label="書き出した文字列">' + esc(exportText()) + '</textarea><div class="row"><button class="mini" data-a="bk-copy">コピー</button><span class="muted" id="bk-copied"></span></div>' : '') +
+      '<hr><label for="bk-in"><b>読み込む</b></label><textarea id="bk-in" rows="4" placeholder="書き出した文字列をここに貼り付け">' + esc(V.bkin || '') + '</textarea>' +
+      '<button class="mini danger" data-a="bk-in">' + (V.bkc ? 'もう一度押すと、この端末の記録を置き換えます' : '読み込んで置き換える') + '</button>' +
+      '<p class="muted" id="bk-msg">' + esc(V.bkmsg || '') + '</p></div>';
     return s;
   };
 
@@ -656,6 +671,20 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (a === 'mv') { var j = i + (+b.dataset.d), t = r.steps[i]; r.steps[i] = r.steps[j]; r.steps[j] = t; save(); render(); }
     else if (a === 'del') { r.steps.splice(i, 1); save(); render(); }
     else if (a === 'add') { r.steps.push({ id: 's' + Date.now().toString(36), icon: '⭐', label: 'あたらしい ステップ', min: 5 }); save(); render(); }
+    else if (a === 'bk-out') { V.bk = true; render(); var bt = document.getElementById('bk-text'); if (bt) bt.scrollIntoView({ block: 'center' }); }
+    else if (a === 'bk-copy') {
+      var ta = document.getElementById('bk-text'), msg = document.getElementById('bk-copied');
+      var fallback = function () { ta.focus(); ta.select(); msg.textContent = '選択しました。コピーしてください。'; };
+      try { navigator.clipboard.writeText(ta.value).then(function () { msg.textContent = 'コピーしました。'; }, fallback); } catch (x) { fallback(); }
+    }
+    else if (a === 'bk-in') {
+      var txt = document.getElementById('bk-in').value.trim(), got = null;
+      try { got = hydrate(JSON.parse(txt)); } catch (x) {}
+      if (!got) { V.bkc = false; V.bkin = txt; V.bkmsg = '読み込めませんでした。書き出した文字列を、最初から最後までそのまま貼り付けてください。'; render(); }
+      else if (!V.bkc || V.bkin !== txt) { var keep = S; S = got; var cnt = totalStickers(); S = keep; V.bkc = true; V.bkin = txt; V.bkmsg = 'シール ' + cnt + ' 枚ぶんの記録が入っています。'; render(); }
+      else { got.run = null; S = got; save(); go('parent', { bkmsg: '読み込みました。' }); }
+      var bm = document.getElementById('bk-msg'); if (bm) bm.scrollIntoView({ block: 'center' });
+    }
     else if (a === 'reset') { if (V.reset) { S = clone(DEF); save(); go('parent'); } else { V.reset = true; render(); } }
   });
   app.addEventListener('change', function (e) {
