@@ -18,7 +18,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
 
   // make some data: one evening run and a changed step
   await p.click('[data-a="start"][data-k="evening"]');
-  while (await p.$('[data-a="stepdone"]')) await p.click('[data-a="stepdone"]');
+  for (let g = 0; g < 40; g++) { const t = await p.$('[data-a="pickunit"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
   await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="1"]'); await p.click('[data-a="home"]');
   await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="home"]'); // leave a run in progress
   await openParent();

@@ -96,6 +96,7 @@ th:first-child, td:first-child { text-align: left; }
 .parent .steprow { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; gap: 6px; align-items: center; }
 .parent .steprow .ops { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
 .parent .steprow .ops > .muted { flex-basis: 100%; }
+.parent .btns { display: flex; gap: 6px; margin-left: auto; }
 .parent label.row { flex-wrap: nowrap; white-space: nowrap; }
 .parent label.row.wrap { white-space: normal; }
 .parent .ops button, .parent .mini { white-space: nowrap; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.9rem; }
@@ -122,7 +123,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
 (function () {
   'use strict';
   var KEY = 'junbi-v1';
-  var ICONS = ['✏️','📖','🚽','👕','🍚','🎒','🪥','🧼','🛁','🛏️','🧸','👟','👋','🤝','📚','🥛','🧦','🧥','💊','🚿','🧴','🪮','📖','🎹','🐶','⭐'];
+  var ICONS = ['✏️','📖','🧵','💨','🚽','👕','🍚','🎒','🪥','🧼','🛁','🛏️','🧸','👟','👋','🤝','📚','🥛','🧦','🧥','💊','🚿','🧴','🪮','📖','🎹','🐶','⭐'];
   var AVATARS = ['🐰','🐻','🦊','🐼','🐧','🦁','🦄','🐲'];
   var DEF = {
     routines: {
@@ -137,7 +138,9 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'e3', icon: '🍚', label: 'ばんごはん', min: 30, flex: true },
         { id: 'e4', icon: '🛁', label: 'おふろ', min: 20 },
         { id: 'e5', icon: '👕', label: 'パジャマに きがえ', min: 10 },
-        { id: 'e6', icon: '🪥', label: 'はみがき', min: 5 },
+        { id: 'e6', icon: '🪥', label: 'はみがき', min: 5, free: true },
+        { id: 'e8', icon: '🧵', label: 'フロス', min: 3, free: true, link: true },
+        { id: 'e9', icon: '💨', label: 'ドライヤー', min: 5, free: true },
         { id: 'e7', icon: '🛏️', label: 'おふとんに はいる', min: 5 } ] },
       pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もんを でる', extra: { on: false, icon: '⭐', label: 'エクストラ', min: 5, before: 'p4' }, promises: ['ほんは 1さつ えらんで おうちで よむ', 'ほんに「また あした」と いう', 'おむかえの ひとを みつけたら すぐ てを つなぐ'], steps: [
         { id: 'p1', icon: '📚', label: 'ほんに「また あした」', min: 1 },
@@ -146,7 +149,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'p4', icon: '🤝', label: 'てを つないで もんを でる', min: 2 } ] }
     },
     settings: { voice: true, sound: true },
-    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }
+    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }, lastRun: null, ver: 2
   };
   var ORDER = ['morning', 'evening', 'pickup'];
 
@@ -155,12 +158,21 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function hydrate(r) {
     if (!r || typeof r !== 'object' || !r.routines) return null;
     for (var n = 0; n < ORDER.length; n++) { var rt = r.routines[ORDER[n]]; if (!rt || !Array.isArray(rt.steps)) return null; }
-    var d = clone(DEF); for (var k in r) if (k in DEF) d[k] = r[k];
+    var ver = r.ver || 1, d = clone(DEF); for (var k in r) if (k in DEF) d[k] = r[k];
     for (var q in DEF.routines) {
       var dr = d.routines[q], df = DEF.routines[q];
       if (df.promises && !dr.promises) dr.promises = df.promises.slice();
       if (!dr.extra) { dr.extra = clone(df.extra); dr.steps.forEach(function (st) { if (st.flex === undefined && (st.id === 'm3' || st.id === 'e3')) st.flex = true; }); }
     }
+    if (ver < 2) {
+      var ev = d.routines.evening, bi = -1;
+      ev.steps.forEach(function (st, n) { if (st.id === 'e6') bi = n; });
+      if (bi >= 0 && !byId(ev, 'e8') && !byId(ev, 'e9')) {
+        ev.steps[bi].free = true;
+        ev.steps.splice(bi + 1, 0, clone(byId(DEF.routines.evening, 'e8')), clone(byId(DEF.routines.evening, 'e9')));
+      }
+    }
+    d.ver = DEF.ver;
     return d;
   }
   function load() {
@@ -168,7 +180,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     return clone(DEF);
   }
   function storageOk() { try { localStorage.setItem(KEY + '-probe', '1'); localStorage.removeItem(KEY + '-probe'); return true; } catch (e) { return false; } }
-  function exportText() { var c = clone(S); c.run = null; return JSON.stringify(c); }
+  function exportText() { var c = clone(S); c.run = null; c.lastRun = null; return JSON.stringify(c); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   var S = load();
   var app = document.getElementById('app');
@@ -236,6 +248,55 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   };
 
   /* ---- routine run ---- */
+  // Neighbouring steps marked "free" form a block the child may do in any order.
+  // A step marked "link" is tied to the step before it (floss right after brushing) and moves with it.
+  // run.order is this run's sequence of step ids; choosing a unit moves it to the current position.
+  function byId(r, id) { for (var i = 0; i < r.steps.length; i++) if (r.steps[i].id === id) return r.steps[i]; return null; }
+  function freeUnits(order, r, i) {
+    var at = function (n) { return byId(r, order[n]) || {}; };
+    if (!at(i).free) return null;
+    var a = i, b = i;
+    while (a > 0 && at(a - 1).free) a--;
+    while (b < order.length - 1 && at(b + 1).free) b++;
+    var list = [], s0 = a;
+    for (var n = a + 1; n <= b + 1; n++) if (n > b || !at(n).link) { list.push([s0, n - 1]); s0 = n; }
+    return list;
+  }
+  // Units still to do when position i starts a unit of a free block; null when there is nothing to choose.
+  function choicesAt(order, r, i) {
+    var u = freeUnits(order, r, i); if (!u) return null;
+    var rest = u.filter(function (x) { return x[0] >= i; });
+    return rest.length >= 2 && rest[0][0] === i ? rest : null;
+  }
+  function moveUnit(order, a, b, to) { var seg = order.splice(a, b - a + 1); Array.prototype.splice.apply(order, [to, 0].concat(seg)); }
+  function unitSteps(order, r, u) { var out = []; for (var n = u[0]; n <= u[1]; n++) out.push(byId(r, order[n])); return out; }
+  function fixRun(run, r) {
+    var ok = run.order && run.order.length === r.steps.length && run.order.every(function (id) { return byId(r, id); });
+    if (!ok) run.order = r.steps.map(function (st) { return st.id; });
+    if (!run.hist) run.hist = [];
+  }
+  function stepAt(run, r, n) { return byId(r, run.order[n]); }
+  function choosing(run, r) { return run.extra !== 'offer' && run.extra !== 'doing' && run.choiceAt !== run.idx ? choicesAt(run.order, r, run.idx) : null; }
+  function nextSay(run, r, lead) { return choosing(run, r) ? 'すきな じゅんばんで えらんでね' : lead + stepAt(run, r, run.idx).label; }
+  function nextText(run, r, n) {
+    if (n >= run.order.length) return 'これで さいご！';
+    if (run.choiceAt !== n && choicesAt(run.order, r, n)) return 'つぎは すきな じゅんばんで えらぶよ';
+    var st = stepAt(run, r, n); return 'つぎは ' + st.icon + ' ' + esc(st.label);
+  }
+  // Every action in a run leaves a snapshot, so "ひとつ もどる" can undo a mistaken tap.
+  function snap(run, statId) {
+    var stat = statId && S.stats[run.key] && S.stats[run.key][statId];
+    run.hist.push({ idx: run.idx, order: run.order.slice(), extra: run.extra, stepStart: run.stepStart, add: run.add || 0, choiceAt: run.choiceAt, statId: statId || null, prevStat: stat ? stat.slice() : null });
+    if (run.hist.length > 40) run.hist.shift();
+  }
+  function undo(run) {
+    var h = run.hist.pop(); if (!h) return false;
+    run.idx = h.idx; run.order = h.order; run.extra = h.extra; run.stepStart = h.stepStart; run.add = h.add; run.choiceAt = h.choiceAt;
+    if (h.statId) { var st = (S.stats[run.key] = S.stats[run.key] || {}); if (h.prevStat) st[h.statId] = h.prevStat; else delete st[h.statId]; }
+    return true;
+  }
+  function undoSay(run, r) { return 'ひとつ もどったよ。' + (run.extra === 'offer' ? OFFER_SAY : choosing(run, r) ? 'すきな じゅんばんで えらんでね' : cur(run, r).label); }
+
   function startRun(k, promise) {
     var r = S.routines[k]; if (!r || !r.steps.length) return;
     var now = Date.now(), sum = r.steps.reduce(function (a, x) { return a + x.min; }, 0) * 60000, goalAt = now + sum;
@@ -244,42 +305,53 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       var g = d.getTime() - now;
       if (g >= 120000 && g <= sum + 90 * 60000) goalAt = d.getTime(); // otherwise: practice run on the planned total
     }
-    S.run = { key: k, startAt: now, goalAt: goalAt, idx: 0, stepStart: now, durs: [], promise: promise || null, extra: null, add: 0 };
+    S.run = { key: k, startAt: now, goalAt: goalAt, idx: 0, stepStart: now, promise: promise || null, extra: null, add: 0,
+      order: r.steps.map(function (st) { return st.id; }), hist: [], choiceAt: null };
+    S.lastRun = null;
     checkExtra(S.run, r, now); save();
-    wake(); chime(); go('run'); say((promise ? 'やくそくは、' + promise + '。' : '') + (S.run.extra === 'offer' ? OFFER_SAY : 'さいしょは、' + r.steps[0].label));
+    wake(); chime(); go('run'); say((promise ? 'やくそくは、' + promise + '。' : '') + (S.run.extra === 'offer' ? OFFER_SAY : nextSay(S.run, r, 'さいしょは、')));
   }
   /* Spare time ("よゆう"): time to the goal minus what the remaining steps are planned to take.
      It can be spent on a longer flexible step (+3 min) or on the extra stage, which earns a bonus sticker. */
   var OFFER_SAY = 'よゆうが あるよ。エクストラ ステージに ちょうせん する？';
-  function cur(run, r) { var x = r.extra || {}; return run.extra === 'doing' ? { id: 'x', icon: x.icon, label: x.label, min: x.min } : r.steps[run.idx]; }
+  function cur(run, r) { var x = r.extra || {}; return run.extra === 'doing' ? { id: 'x', icon: x.icon, label: x.label, min: x.min } : stepAt(run, r, run.idx); }
   function slackMs(run, r, now) {
     var rest = 0, from = run.idx;
     if (run.extra !== 'offer') {
       rest += Math.max(0, cur(run, r).min * 60000 + (run.add || 0) - (now - run.stepStart));
       if (run.extra !== 'doing') from = run.idx + 1;
     }
-    for (var i = from; i < r.steps.length; i++) rest += r.steps[i].min * 60000;
+    for (var i = from; i < run.order.length; i++) rest += stepAt(run, r, i).min * 60000;
     return run.goalAt - now - rest;
   }
   function extraIndex(r) { var x = r.extra, i = -1; r.steps.forEach(function (st, n) { if (st.id === x.before) i = n; }); return i < 0 ? r.steps.length - 1 : i; }
   function checkExtra(run, r, now) {
-    var x = r.extra; if (!x || !x.on || run.extra != null || run.idx !== extraIndex(r)) return;
+    var x = r.extra; if (!x || !x.on || run.extra != null || run.order[run.idx] !== r.steps[extraIndex(r)].id) return;
     run.extra = 'offer';
     run.extra = slackMs(run, r, now) >= x.min * 60000 ? 'offer' : 'skipped';
   }
   VIEWS.run = function () {
     var run = S.run, r = run && S.routines[run.key];
-    if (!r || !r.steps[run.idx]) { S.run = null; save(); return VIEWS.home(); }
-    var st = cur(run, r), next = run.extra === 'doing' ? r.steps[run.idx] : r.steps[run.idx + 1], x = r.extra || {};
+    if (!r || !r.steps.length || run.idx >= r.steps.length) { S.run = null; save(); return VIEWS.home(); }
+    fixRun(run, r);
+    var st = cur(run, r), x = r.extra || {}, ch = choosing(run, r);
     var dots = r.steps.map(function (_, i) { return '<i class="' + (i < run.idx ? 'on' : '') + '"></i>'; }).join('');
     var head = '<div class="row spread"><h2>' + r.ico + ' ' + esc(r.name) + '</h2><span class="muted">' + esc(r.goalWord) + ' ' + hhmm(run.goalAt) + '</span></div>' +
       (run.promise ? '<p class="promise">🤝 ' + esc(run.promise) + '</p>' : '') +
       '<div class="track"><span class="flag">🏁</span><span class="mover" id="clock">⏰</span><span class="mover" id="me">' + S.avatar + '</span></div>' +
       '<p class="muted center" id="left" style="text-align:center"></p>';
-    var foot = '<div class="row spread"><button class="ghost" data-a="home">ホームへ（つづきは のこる）</button><button class="ghost" data-a="quit">' + (V.quit ? 'ほんとに やめる？' : 'やめる') + '</button></div>';
+    var foot = (run.hist.length ? '<button class="ghost" data-a="undo">↩ ひとつ もどる</button>' : '') +
+      '<div class="row spread"><button class="ghost" data-a="home">ホームへ（つづきは のこる）</button><button class="ghost" data-a="quit">' + (V.quit ? 'ほんとに やめる？' : 'やめる') + '</button></div>';
     if (run.extra === 'offer') return head + '<div class="panel stack center"><div class="sticker">💎</div><h1>よゆうが あるよ！</h1><p class="slack" id="slack"></p>' +
       '<p>エクストラ ステージに ちょうせん する？</p><div class="step-name">' + x.icon + ' ' + esc(x.label) + '</div><p class="muted">' + x.min + 'ふん・クリアで ボーナス シール 💎</p>' +
       '<button class="go" data-a="x-yes">ちょうせん する！</button><button class="ghost" data-a="x-no">こんどに する</button></div>' + foot;
+    if (ch) return head + '<div class="panel stack center"><div class="dots">' + dots + '</div><div style="font-size:3.5rem;line-height:1">🔀</div>' +
+      '<h1>すきな じゅんばんで やろう</h1><p>どれから する？</p><p class="slack" id="slack"></p></div><div class="stack">' +
+      ch.map(function (u) {
+        var us = unitSteps(run.order, r, u), mins = us.reduce(function (a, y) { return a + y.min; }, 0);
+        return '<button class="big" data-a="pickunit" data-s="' + u[0] + '"><span class="ico">' + us[0].icon + '</span><span>' +
+          us.map(function (y) { return esc(y.label); }).join(' → ') + '<small>' + us.map(function (y) { return y.icon; }).join('') + ' ' + mins + 'ふん</small></span></button>';
+      }).join('') + '</div>' + foot;
     return head + '<div class="panel stack center"><div class="dots">' + dots + '</div>' +
       (run.extra === 'doing' ? '<p class="promise">💎 エクストラ ステージ</p>' : '') +
       '<div class="pie" id="pie"><span>' + st.icon + '</span></div>' +
@@ -287,30 +359,33 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       '<button class="go" data-a="stepdone">できた！</button>' +
       '<p class="slack" id="slack"></p>' +
       (st.flex ? '<button class="ghost" id="plus" data-a="plus" hidden>⏳ よゆうを つかって ＋3ぷん</button>' : '') +
-      '<p class="muted">' + (next ? 'つぎは ' + next.icon + ' ' + esc(next.label) : 'これで さいご！') + '</p></div>' + foot;
+      '<p class="muted">' + nextText(run, r, run.extra === 'doing' ? run.idx : run.idx + 1) + '</p></div>' + foot;
   };
   function stepDone() {
-    var run = S.run, r = S.routines[run.key], now = Date.now(), st = cur(run, r);
-    var sec = Math.round((now - run.stepStart) / 1000);
+    var run = S.run, r = S.routines[run.key], now = Date.now(); fixRun(run, r);
+    var st = cur(run, r), sec = Math.round((now - run.stepStart) / 1000);
+    snap(run, st.id);
     var stat = (S.stats[run.key] = S.stats[run.key] || {}); (stat[st.id] = stat[st.id] || []).push(sec); stat[st.id] = stat[st.id].slice(-7);
     run.stepStart = now; run.add = 0;
     if (run.extra === 'doing') {
-      run.extra = 'done'; save(); chime(); render(); say('ボーナス ゲット。つぎは、' + r.steps[run.idx].label); return;
+      run.extra = 'done'; save(); chime(); render(); say('ボーナス ゲット。' + nextSay(run, r, 'つぎは、')); return;
     }
-    run.durs.push(sec); run.idx++;
-    if (run.idx >= r.steps.length) {
+    run.idx++;
+    if (run.idx >= run.order.length) {
       var onTime = now <= run.goalAt + 30000, d = dateKey(), bonus = run.extra === 'done';
-      (S.log[d] = S.log[d] || {})[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null, help: null, total: Math.round((now - run.startAt) / 1000), bonus: bonus };
+      var day = (S.log[d] = S.log[d] || {}), prev = day[run.key] || null;
+      day[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null, help: null, total: Math.round((now - run.startAt) / 1000), bonus: bonus };
+      S.lastRun = { run: run, date: d, prev: prev };
       S.run = null; save(); unwake(); chime();
       say(onTime ? 'やったね。じかん ぴったり。' : 'さいごまで できたね。');
       go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus });
     } else {
       checkExtra(run, r, now); save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render();
-      say(run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。つぎは、' + r.steps[run.idx].label);
+      say(run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。' + nextSay(run, r, 'つぎは、'));
     }
   }
   VIEWS.done = function () {
-    var r = S.routines[V.key];
+    var r = S.routines[V.key], L = S.lastRun;
     return '<div class="panel stack center"><div class="sticker">' + (V.onTime ? '⭐' : '🌈') + '</div>' +
       '<h1>' + (V.onTime ? 'じかん ぴったり！' : 'さいごまで できた！') + '</h1>' +
       '<p>' + esc(r.name) + 'の シールを ' + (V.bonus ? '2' : '1') + 'まい ゲット</p>' +
@@ -321,7 +396,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       (V.face == null ? '<h2>いまの きもちは？</h2>' +
         '<div class="row faces" style="justify-content:center"><button data-a="face" data-f="2" aria-label="うれしい">😄</button><button data-a="face" data-f="1" aria-label="ふつう">🙂</button><button data-a="face" data-f="0" aria-label="たいへんだった">😣</button></div>'
       : '<p style="font-family:var(--ui);font-weight:500;word-break:normal">おとなの方へ：声かけはどのくらい必要でしたか？</p>' +
-        '<div class="row" style="justify-content:center">' + ['ほぼなし', 'すこし', 'たくさん'].map(function (t, n) { return '<button class="ghost" style="font-family:var(--ui)" data-a="help" data-v="' + n + '">' + t + '</button>'; }).join('') + '</div>') + '</div>';
+        '<div class="row" style="justify-content:center">' + ['ほぼなし', 'すこし', 'たくさん'].map(function (t, n) { return '<button class="ghost" style="font-family:var(--ui)" data-a="help" data-v="' + n + '">' + t + '</button>'; }).join('') + '</div>') + '</div>' +
+      (L && L.date === V.date && L.run.key === V.key ? '<button class="ghost" data-a="undo-done">↩ さいごの ステップに もどる</button>' : '');
   };
 
   /* ---- choose one promise before a routine that has them (pickup) ---- */
@@ -413,23 +489,24 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
 
   /* ---- order game: plan before doing ---- */
   function orderInit(k) {
-    var steps = S.routines[k].steps.slice(), sh = steps.slice();
+    var r = S.routines[k], sh = r.steps.slice();
     for (var i = sh.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = sh[i]; sh[i] = sh[j]; sh[j] = t; }
-    go('order', { k: k, steps: steps, shuffled: sh, n: 0, hint: false });
+    go('order', { k: k, order: r.steps.map(function (st) { return st.id; }), shuffled: sh, n: 0, hint: false });
   }
+  function orderAllowed(r) { var ch = choicesAt(V.order, r, V.n); return ch ? ch.map(function (u) { return V.order[u[0]]; }) : [V.order[V.n]]; }
   VIEWS.order = function () {
     var r = S.routines[V.k];
     var tabs = ORDER.filter(function (k) { return S.routines[k].steps.length > 1; }).map(function (k) {
       return '<button class="ghost' + (k === V.k ? ' sunbtn' : '') + '" data-a="order" data-k="' + k + '">' + S.routines[k].ico + '</button>'; }).join('');
-    var slots = V.steps.map(function (st, i) { return '<span class="' + (i < V.n ? 'fill' : '') + '">' + (i < V.n ? st.icon : i + 1) + '</span>'; }).join('');
-    if (V.n >= V.steps.length) return '<div class="panel stack center"><div class="sticker">🎉</div><h1>ぜんぶ ならんだ！</h1><div class="slots">' + slots + '</div>' +
+    var slots = V.order.map(function (id, i) { var st = byId(r, id) || {}; return '<span class="' + (i < V.n ? 'fill' : '') + '">' + (i < V.n ? st.icon : i + 1) + '</span>'; }).join('');
+    if (V.n >= V.order.length) return '<div class="panel stack center"><div class="sticker">🎉</div><h1>ぜんぶ ならんだ！</h1><div class="slots">' + slots + '</div>' +
       '<button class="go" data-a="start" data-k="' + V.k + '">この じゅんばんで やってみる</button><button class="ghost" data-a="order" data-k="' + V.k + '">もう 1かい</button></div>' + back('ホームへ');
-    var want = V.steps[V.n].id;
+    var ok = orderAllowed(r);
     var cards = V.shuffled.map(function (st) {
-      var done = V.steps.indexOf(st) < V.n;
-      return '<button class="cardbtn' + (done ? ' done' : '') + (V.hint && st.id === want ? ' hint' : '') + '" data-a="pick" data-id="' + esc(st.id) + '"' + (done ? ' disabled' : '') + '><span class="ico">' + st.icon + '</span>' + esc(st.label) + '</button>'; }).join('');
+      var done = V.order.indexOf(st.id) < V.n;
+      return '<button class="cardbtn' + (done ? ' done' : '') + (V.hint && ok.indexOf(st.id) >= 0 ? ' hint' : '') + '" data-a="pick" data-id="' + esc(st.id) + '"' + (done ? ' disabled' : '') + '><span class="ico">' + st.icon + '</span>' + esc(st.label) + '</button>'; }).join('');
     return '<div class="row spread">' + back() + '<div class="row">' + tabs + '</div></div>' +
-      '<div class="panel stack center"><h2>' + esc(r.name) + '</h2><p>' + (V.n + 1) + 'ばんめは どれ？</p><div class="slots">' + slots + '</div></div><div class="cards">' + cards + '</div>';
+      '<div class="panel stack center"><h2>' + esc(r.name) + '</h2><p>' + (V.n + 1) + 'ばんめは どれ？' + (ok.length > 1 ? '<br><span class="muted">ここは すきな じゅんばんで いいよ</span>' : '') + '</p><div class="slots">' + slots + '</div></div><div class="cards">' + cards + '</div>';
   };
 
   /* ---- balloon breathing ---- */
@@ -524,10 +601,13 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
           '<input id="mn-' + st.id + '" data-c="min" data-k="' + k + '" data-i="' + i + '" type="number" min="1" max="90" value="' + st.min + '" aria-label="分">' +
           '<div class="ops"><span class="muted" style="margin-right:auto">予定 ' + st.min + ' 分' + (avg !== null ? '・実際 ' + avg + ' 分（直近 ' + a.length + ' 回の平均）' : '') + '</span>' +
           '<label class="row" style="gap:4px;font-size:0.9rem"><input type="checkbox" id="fx-' + st.id + '" data-c="flex" data-k="' + k + '" data-i="' + i + '"' + (st.flex ? ' checked' : '') + '>延長可</label>' +
-          '<button data-a="mv" data-k="' + k + '" data-i="' + i + '" data-d="-1" aria-label="上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<label class="row" style="gap:4px;font-size:0.9rem"><input type="checkbox" id="fr-' + st.id + '" data-c="free" data-k="' + k + '" data-i="' + i + '"' + (st.free ? ' checked' : '') + '>順不同</label>' +
+          '<label class="row" style="gap:4px;font-size:0.9rem"><input type="checkbox" id="lk-' + st.id + '" data-c="link" data-k="' + k + '" data-i="' + i + '"' + (st.link ? ' checked' : '') + (i === 0 ? ' disabled' : '') + '>前につづけて</label>' +
+          '<span class="btns"><button data-a="mv" data-k="' + k + '" data-i="' + i + '" data-d="-1" aria-label="上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
           '<button data-a="mv" data-k="' + k + '" data-i="' + i + '" data-d="1" aria-label="下へ"' + (i === r.steps.length - 1 ? ' disabled' : '') + '>↓</button>' +
-          '<button data-a="del" data-k="' + k + '" data-i="' + i + '" class="danger">削除</button></div></div>';
+          '<button data-a="del" data-k="' + k + '" data-i="' + i + '" class="danger">削除</button></span></div></div>';
       });
+      s += '<p class="muted">「順不同」にした、となり合うステップは、子どもが好きな順番を選べます。「前につづけて」にしたステップは、すぐ前のステップと組になって必ず続けて行います（例：はみがき → フロス）。</p>';
       var x = r.extra;
       s += '<hr><label class="row wrap"><input type="checkbox" id="xo-' + k + '" data-c="xon" data-k="' + k + '"' + (x.on ? ' checked' : '') + '> <span><b>エクストラ ステージ</b>（余裕があるときだけ出す）</span></label>' +
         '<div class="steprow"><select id="xi-' + k + '" data-c="xicon" data-k="' + k + '" aria-label="絵">' + ICONS.map(function (ic) { return '<option' + (ic === x.icon ? ' selected' : '') + '>' + ic + '</option>'; }).join('') + '</select>' +
@@ -562,7 +642,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function tick() {
     var now = Date.now(), el;
     if (view === 'run' && S.run) {
-      var run = S.run, r = S.routines[run.key]; if (!r || !r.steps[run.idx]) return;
+      var run = S.run, r = S.routines[run.key]; if (!r || run.idx >= r.steps.length) return; fixRun(run, r);
       var p = Math.max(0, Math.min(1, (now - run.startAt) / (run.goalAt - run.startAt)));
       if ((el = document.getElementById('clock'))) el.style.left = 'calc(' + p + ' * (100% - 5.5rem))';
       if ((el = document.getElementById('me'))) el.style.left = 'calc(' + (run.idx / r.steps.length) + ' * (100% - 5.5rem))';
@@ -634,9 +714,25 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (a === 'bd-go') { var act = BODY[V.need].list[V.ai]; V.total = act.t * 1000; V.until = Date.now() + V.total; wake(); beep(660, 0.2); render(); }
     else if (a === 'resume') { wake(); go('run'); }
     else if (a === 'stepdone') stepDone();
+    else if (a === 'pickunit') {
+      var pr2 = S.routines[S.run.key], run2 = S.run; fixRun(run2, pr2);
+      var ch2 = choicesAt(run2.order, pr2, run2.idx), s2 = +b.dataset.s, u2 = ch2 && ch2.filter(function (u) { return u[0] === s2; })[0];
+      if (!u2) return;
+      snap(run2, null); moveUnit(run2.order, u2[0], u2[1], run2.idx); run2.choiceAt = run2.idx; run2.stepStart = Date.now(); run2.add = 0;
+      checkExtra(run2, pr2, Date.now()); save(); beep(880, 0.15); render();
+      say(run2.extra === 'offer' ? OFFER_SAY : stepAt(run2, pr2, run2.idx).label);
+    }
+    else if (a === 'undo') { var ur = S.routines[S.run.key]; fixRun(S.run, ur); if (undo(S.run)) { save(); beep(440, 0.15); V = {}; render(); say(undoSay(S.run, ur)); } }
+    else if (a === 'undo-done') {
+      var L = S.lastRun; if (!L) return;
+      var dl = S.log[L.date] || {}; if (L.prev) dl[L.run.key] = L.prev; else delete dl[L.run.key];
+      if (S.log[L.date] && !Object.keys(dl).length) delete S.log[L.date];
+      S.run = L.run; S.lastRun = null; var lr = S.routines[S.run.key]; fixRun(S.run, lr); undo(S.run); save(); wake(); go('run'); say(undoSay(S.run, lr));
+    }
     else if (a === 'x-yes' || a === 'x-no') {
-      var xr = S.routines[S.run.key]; S.run.extra = a === 'x-yes' ? 'doing' : 'skipped'; S.run.stepStart = Date.now(); S.run.add = 0; save();
-      if (a === 'x-yes') chime(); render(); say(a === 'x-yes' ? 'エクストラ ステージ。' + xr.extra.label : 'つぎは、' + xr.steps[S.run.idx].label);
+      var xr = S.routines[S.run.key]; fixRun(S.run, xr); snap(S.run, null);
+      S.run.extra = a === 'x-yes' ? 'doing' : 'skipped'; S.run.stepStart = Date.now(); S.run.add = 0; save();
+      if (a === 'x-yes') chime(); render(); say(a === 'x-yes' ? 'エクストラ ステージ。' + xr.extra.label : nextSay(S.run, xr, 'つぎは、'));
     }
     else if (a === 'plus') { var pr = S.routines[S.run.key]; if (slackMs(S.run, pr, Date.now()) >= 180000) { S.run.add = (S.run.add || 0) + 180000; save(); beep(660, 0.15); tick(); } }
     else if (a === 'quit') { if (V.quit) { S.run = null; save(); unwake(); go('home'); } else { V.quit = true; render(); } }
@@ -651,7 +747,12 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (a === 'fz-start') { wake(); V = {}; freezeNext(); }
     else if (a === 'order') orderInit(k || (new Date().getHours() < 11 ? 'morning' : 'evening'));
     else if (a === 'pick') {
-      if (b.dataset.id === V.steps[V.n].id) { V.n++; V.hint = false; beep(700 + V.n * 80, 0.15); if (V.n >= V.steps.length) chime(); render(); }
+      var orr = S.routines[V.k], pid = b.dataset.id;
+      if (orderAllowed(orr).indexOf(pid) >= 0) {
+        var ch3 = choicesAt(V.order, orr, V.n);
+        if (ch3) { var u3 = ch3.filter(function (u) { return V.order[u[0]] === pid; })[0]; moveUnit(V.order, u3[0], u3[1], V.n); }
+        V.n++; V.hint = false; beep(700 + V.n * 80, 0.15); if (V.n >= V.order.length) chime(); render();
+      }
       else { V.hint = true; beep(200, 0.2, 0, 'square'); render(); var bad = app.querySelector('[data-id="' + b.dataset.id + '"]'); if (bad) bad.classList.add('bad'); }
     }
     else if (a === 'breathe') go('breathe');
@@ -686,6 +787,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (c === 'min') r.steps[i].min = Math.max(1, Math.min(90, Math.round(+e.target.value) || 1));
     else if (c === 'promise') r.promises[i] = e.target.value.trim();
     else if (c === 'flex') r.steps[i].flex = e.target.checked;
+    else if (c === 'free') r.steps[i].free = e.target.checked;
+    else if (c === 'link') r.steps[i].link = e.target.checked;
     else if (c === 'xon') r.extra.on = e.target.checked;
     else if (c === 'xicon') r.extra.icon = e.target.value;
     else if (c === 'xlabel') r.extra.label = e.target.value.trim() || 'エクストラ';

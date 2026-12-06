@@ -35,7 +35,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     // evening started in the morning -> practice mode on planned total; finish late -> rainbow
     await p.click('[data-k="evening"]');
     await p.clock.fastForward(200 * 60000);
-    for (let i = 0; i < 7; i++) await p.click('[data-a="stepdone"]');
+    for (let g = 0; g < 40; g++) { const t = await p.$('[data-a="pickunit"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
     const h2 = await p.textContent('h1'); if (!/さいごまで/.test(h2)) errs.push('late title: ' + h2);
     await p.click('[data-f="1"]'); await p.click('[data-a="help"][data-v="0"]'); await p.click('[data-a="home"]');
     // countdown
@@ -55,7 +55,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="order"]');
     const labels = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1') || 'null'));
     await shot('order'); await ovf('order');
-    const ids = ['e1','e2','e3','e4','e5','e6','e7'];
+    const ids = ['e1','e2','e3','e4','e5','e9','e6','e8','e7']; // dryer before brushing: free order
     await p.click('[data-id="e5"]'); if (!(await p.$('.cardbtn.hint'))) errs.push('no hint after wrong pick');
     for (const id of ids) await p.click(`[data-id="${id}"]`);
     if (!/ぜんぶ/.test(await p.textContent('h1'))) errs.push('order end');
