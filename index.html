@@ -151,6 +151,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'e6', icon: '🪥', label: 'はみがき', min: 5, free: true },
         { id: 'e8', icon: '🧵', label: 'フロス', min: 3, free: true, link: true },
         { id: 'e9', icon: '💨', label: 'ドライヤー', min: 5, free: true },
+        { id: 'e10', icon: '🧥', label: 'スリーパーを きる', min: 2 },
         { id: 'e7', icon: '🛏️', label: 'おふとんに はいる', min: 5 } ] },
       pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もんを でる', extra: { on: false, icon: '⭐', label: 'エクストラ', min: 5, before: 'p4' }, promises: ['ほんは 1さつ えらんで おうちで よむ', 'ほんに「また あした」と いう', 'おむかえの ひとを みつけたら すぐ てを つなぐ'], steps: [
         { id: 'p1', icon: '📚', label: 'ほんに「また あした」', min: 1 },
@@ -159,7 +160,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'p4', icon: '🤝', label: 'てを つないで もんを でる', min: 2 } ] }
     },
     settings: { voice: true, sound: true },
-    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }, lastRun: null, ver: 2
+    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }, lastRun: null, ver: 3
   };
   var ORDER = ['morning', 'evening', 'pickup'];
 
@@ -181,6 +182,11 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         ev.steps[bi].free = true;
         ev.steps.splice(bi + 1, 0, clone(byId(DEF.routines.evening, 'e8')), clone(byId(DEF.routines.evening, 'e9')));
       }
+    }
+    if (ver < 3) { // the sleeping vest goes on just before getting into bed
+      var ev3 = d.routines.evening, bed = -1;
+      ev3.steps.forEach(function (st, n) { if (st.id === 'e7') bed = n; });
+      if (bed >= 0 && !byId(ev3, 'e10')) ev3.steps.splice(bed, 0, clone(byId(DEF.routines.evening, 'e10')));
     }
     d.ver = DEF.ver;
     return d;

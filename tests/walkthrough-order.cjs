@@ -51,6 +51,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="stepdone"]');
     if (!/フロス/.test(await name(p))) errs.push('expected floss');
     await p.click('[data-a="stepdone"]');
+    if (!/スリーパー/.test(await name(p))) errs.push('expected sleeping vest, got ' + await name(p));
+    await p.click('[data-a="stepdone"]');
     if (!/おふとん/.test(await name(p))) errs.push('expected bed, got ' + await name(p));
     await shot('bed');
     await p.click('[data-a="stepdone"]');
@@ -82,7 +84,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     if (!/すきな じゅんばん/.test(await p.textContent('.panel'))) errs.push('order game does not say free order');
     await p.click('[data-id="e8"]');
     if (!(await p.$('.cardbtn.hint'))) errs.push('floss before brushing accepted');
-    for (const id of ['e6', 'e8', 'e9', 'e7']) await p.click(`[data-id="${id}"]`);
+    for (const id of ['e6', 'e8', 'e9', 'e10', 'e7']) await p.click(`[data-id="${id}"]`);
     if (!/ぜんぶ/.test(await p.textContent('h1'))) errs.push('order game (brush first) not finished');
     await p.context().close();
   }
@@ -98,7 +100,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const st = await state(p); // migration is applied on load and saved with the next change
     await p.click('[data-a="start"][data-k="evening"]');
     const ev = (await state(p)).routines.evening.steps.map(x => x.id + (x.free ? 'F' : '') + (x.link ? 'L' : '')).join(',');
-    if (ev !== 'e5,e6F,e8FL,e9F,e7') errs.push('migration: ' + ev);
+    if (ev !== 'e5,e6F,e8FL,e9F,e10,e7') errs.push('migration: ' + ev);
     await p.click('[data-a="stepdone"]');
     if ((await p.$$('[data-a="pickunit"]')).length !== 2) errs.push('migrated evening has no chooser');
     await p.click('[data-a="quit"]'); await p.click('[data-a="quit"]');

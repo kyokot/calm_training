@@ -55,7 +55,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="order"]');
     const labels = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1') || 'null'));
     await shot('order'); await ovf('order');
-    const ids = ['e1','e2','e3','e4','e5','e9','e6','e8','e7']; // dryer before brushing: free order
+    const ids = ['e1','e2','e3','e4','e5','e9','e6','e8','e10','e7']; // dryer before brushing: free order
     await p.click('[data-id="e5"]'); if (!(await p.$('.cardbtn.hint'))) errs.push('no hint after wrong pick');
     for (const id of ids) await p.click(`[data-id="${id}"]`);
     if (!/ぜんぶ/.test(await p.textContent('h1'))) errs.push('order end');
