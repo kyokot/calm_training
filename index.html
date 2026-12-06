@@ -217,9 +217,13 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     } catch (e) {}
   }
   function chime() { beep(660, 0.18, 0); beep(880, 0.18, 0.16); beep(1175, 0.35, 0.32); }
+  // Readings for the speech engine only; the labels on screen stay in hiragana.
+  // Without spaces 「には いる」 is read as the particle 「には」 (niwa), so give the verb in kanji.
+  var READINGS = [[/はいる/g, '入る'], [/はいって/g, '入って'], [/はいろう/g, '入ろう'], [/はいれ/g, '入れ']];
+  function speakable(text) { var t = text.replace(/\s+/g, ''); READINGS.forEach(function (r) { t = t.replace(r[0], r[1]); }); return t; }
   function say(text) {
     if (!S.settings.voice || !('speechSynthesis' in window)) return;
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text.replace(/\s+/g, '')); u.lang = 'ja-JP'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(speakable(text)); u.lang = 'ja-JP'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
   }
   var lock = null;
   function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {} }

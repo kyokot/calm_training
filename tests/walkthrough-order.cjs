@@ -89,7 +89,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
 
   // settings: switching free order off removes the chooser; migration of an older save
   {
-    const old = () => { if (!localStorage.getItem('junbi-v1')) localStorage.setItem('junbi-v1', JSON.stringify({ routines: {
+    const old = () => { if (window.name === 'seeded') return; window.name = 'seeded'; if (!localStorage.getItem('junbi-v1')) localStorage.setItem('junbi-v1', JSON.stringify({ routines: {
       morning: { name: 'あさ', ico: '☀️', goal: '08:00', goalWord: 'しゅっぱつ', steps: [{ id: 'm1', icon: '🚽', label: 'トイレ', min: 5 }] },
       evening: { name: 'よる', ico: '🌙', goal: '20:30', goalWord: 'おやすみ', steps: [{ id: 'e5', icon: '👕', label: 'パジャマ', min: 10 }, { id: 'e6', icon: '🪥', label: 'はみがき', min: 5 }, { id: 'e7', icon: '🛏️', label: 'おふとん', min: 5 }] },
       pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もん', steps: [{ id: 'p1', icon: '👟', label: 'くつ', min: 2 }] } },
@@ -114,7 +114,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     if (await p.$('[data-a="pickunit"]')) errs.push('chooser shown with a single free unit');
     if (!/はみがき/.test(await name(p))) errs.push('expected brushing after turning dryer to fixed order');
     // reload in the middle of a run keeps the position and the undo history
-    await p.click('[data-a="stepdone"]'); await p.reload(); await p.click('[data-a="resume"]');
+    await p.click('[data-a="stepdone"]');
+    await p.reload(); await p.click('[data-a="resume"]'); // the seeding script above runs on the first load only
     if (!/フロス/.test(await name(p))) errs.push('resume lost position: ' + await name(p));
     await p.click('[data-a="undo"]');
     if (!/はみがき/.test(await name(p))) errs.push('undo after reload failed');
