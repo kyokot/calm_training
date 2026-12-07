@@ -127,12 +127,12 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   var AVATARS = ['🐰','🐻','🦊','🐼','🐧','🦁','🦄','🐲'];
   var DEF = {
     routines: {
-      morning: { name: 'あさの じゅんび', ico: '☀️', goal: '08:00', goalWord: 'しゅっぱつ', extra: { on: true, icon: '✏️', label: 'くもん', min: 10, before: 'm4' }, steps: [
+      morning: { name: 'あさの じゅんび', ico: '☀️', goal: '08:00', goalWord: 'しゅっぱつ', extra: { on: true, icon: '✏️', label: 'くもん', min: 10, before: 'm4' }, wait: { on: true, icon: '🧩', label: 'すきな あそび', before: 'm3', fast: 30 }, steps: [
         { id: 'm1', icon: '🚽', label: 'トイレ', min: 5 },
         { id: 'm2', icon: '👕', label: 'きがえ', min: 10 },
         { id: 'm3', icon: '🍚', label: 'あさごはん', min: 20, flex: true },
         { id: 'm4', icon: '🎒', label: 'でかける じゅんび', min: 5 } ] },
-      evening: { name: 'よるの じゅんび', ico: '🌙', goal: '20:30', goalWord: 'おやすみ', extra: { on: false, icon: '📖', label: 'えほん', min: 10, before: 'e7' }, steps: [
+      evening: { name: 'よるの じゅんび', ico: '🌙', goal: '20:30', goalWord: 'おやすみ', extra: { on: false, icon: '📖', label: 'えほん', min: 10, before: 'e7' }, wait: { on: false, icon: '🧩', label: 'すきな あそび', before: 'e3', fast: 30 }, steps: [
         { id: 'e1', icon: '🧸', label: 'おかたづけ', min: 5 },
         { id: 'e2', icon: '🧼', label: 'てを あらう', min: 3 },
         { id: 'e3', icon: '🍚', label: 'ばんごはん', min: 30, flex: true },
@@ -163,6 +163,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     for (var q in DEF.routines) {
       var dr = d.routines[q], df = DEF.routines[q];
       if (df.promises && !dr.promises) dr.promises = df.promises.slice();
+      if (df.wait && !dr.wait) dr.wait = clone(df.wait);
       if (!dr.extra) { dr.extra = clone(df.extra); dr.steps.forEach(function (st) { if (st.flex === undefined && (st.id === 'm3' || st.id === 'e3')) st.flex = true; }); }
     }
     if (ver < 2) {
@@ -195,7 +196,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function dateKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function hhmm(t) { var d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function totalStickers() { var n = 0; for (var d in S.log) for (var k in S.log[d]) n += S.log[d][k].bonus ? 2 : 1; return n; }
+  function bonusOf(e) { return (e.bonus ? 1 : 0) + (e.wait && e.wait.fast ? 1 : 0); }
+  function totalStickers() { var n = 0; for (var d in S.log) for (var k in S.log[d]) n += 1 + bonusOf(S.log[d][k]); return n; }
   function unlocked() { return Math.min(AVATARS.length, 1 + Math.floor(totalStickers() / 3)); }
 
   /* ---- sound and voice ---- */
@@ -286,7 +288,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     if (!run.hist) run.hist = [];
   }
   function stepAt(run, r, n) { return byId(r, run.order[n]); }
-  function choosing(run, r) { return run.extra !== 'offer' && run.extra !== 'doing' && run.choiceAt !== run.idx ? choicesAt(run.order, r, run.idx) : null; }
+  function choosing(run, r) { return !waiting(run) && run.extra !== 'offer' && run.extra !== 'doing' && run.choiceAt !== run.idx ? choicesAt(run.order, r, run.idx) : null; }
   function nextSay(run, r, lead) { return choosing(run, r) ? 'すきな じゅんばんで えらんでね' : lead + stepAt(run, r, run.idx).label; }
   function nextText(run, r, n) {
     if (n >= run.order.length) return 'これで さいご！';
@@ -296,16 +298,16 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   // Every action in a run leaves a snapshot, so "ひとつ もどる" can undo a mistaken tap.
   function snap(run, statId) {
     var stat = statId && S.stats[run.key] && S.stats[run.key][statId];
-    run.hist.push({ idx: run.idx, order: run.order.slice(), extra: run.extra, stepStart: run.stepStart, add: run.add || 0, choiceAt: run.choiceAt, statId: statId || null, prevStat: stat ? stat.slice() : null });
+    run.hist.push({ idx: run.idx, order: run.order.slice(), extra: run.extra, wait: run.wait || null, waitStart: run.waitStart || null, waitAt: run.waitAt || null, waitRes: run.waitRes || null, stepStart: run.stepStart, add: run.add || 0, choiceAt: run.choiceAt, statId: statId || null, prevStat: stat ? stat.slice() : null });
     if (run.hist.length > 40) run.hist.shift();
   }
   function undo(run) {
     var h = run.hist.pop(); if (!h) return false;
-    run.idx = h.idx; run.order = h.order; run.extra = h.extra; run.stepStart = h.stepStart; run.add = h.add; run.choiceAt = h.choiceAt;
+    run.idx = h.idx; run.order = h.order; run.extra = h.extra; run.wait = h.wait || null; run.waitStart = h.waitStart || null; run.waitAt = h.waitAt || null; run.waitRes = h.waitRes || null; run.stepStart = h.stepStart; run.add = h.add; run.choiceAt = h.choiceAt;
     if (h.statId) { var st = (S.stats[run.key] = S.stats[run.key] || {}); if (h.prevStat) st[h.statId] = h.prevStat; else delete st[h.statId]; }
     return true;
   }
-  function undoSay(run, r) { return 'ひとつ もどったよ。' + (run.extra === 'offer' ? OFFER_SAY : choosing(run, r) ? 'すきな じゅんばんで えらんでね' : cur(run, r).label); }
+  function undoSay(run, r) { return 'ひとつ もどったよ。' + (waiting(run) ? WAIT_SAY[run.wait] : run.extra === 'offer' ? OFFER_SAY : choosing(run, r) ? 'すきな じゅんばんで えらんでね' : cur(run, r).label); }
 
   function startRun(k, promise) {
     var r = S.routines[k]; if (!r || !r.steps.length) return;
@@ -318,8 +320,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     S.run = { key: k, startAt: now, goalAt: goalAt, idx: 0, stepStart: now, promise: promise || null, extra: null, add: 0,
       order: r.steps.map(function (st) { return st.id; }), hist: [], choiceAt: null };
     S.lastRun = null;
-    checkExtra(S.run, r, now); save();
-    wake(); chime(); go('run'); say((promise ? 'やくそくは、' + promise + '。' : '') + (S.run.extra === 'offer' ? OFFER_SAY : nextSay(S.run, r, 'さいしょは、')));
+    arrive(S.run, r, now); save();
+    wake(); chime(); go('run'); say((promise ? 'やくそくは、' + promise + '。' : '') + (waiting(S.run) ? WAIT_SAY.commit : S.run.extra === 'offer' ? OFFER_SAY : nextSay(S.run, r, 'さいしょは、')));
   }
   /* Spare time ("よゆう"): time to the goal minus what the remaining steps are planned to take.
      It can be spent on a longer flexible step (+3 min) or on the extra stage, which earns a bonus sticker. */
@@ -327,7 +329,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function cur(run, r) { var x = r.extra || {}; return run.extra === 'doing' ? { id: 'x', icon: x.icon, label: x.label, min: x.min } : stepAt(run, r, run.idx); }
   function slackMs(run, r, now) {
     var rest = 0, from = run.idx;
-    if (run.extra !== 'offer') {
+    if (run.extra !== 'offer' && !waiting(run)) {
       rest += Math.max(0, cur(run, r).min * 60000 + (run.add || 0) - (now - run.stepStart));
       if (run.extra !== 'doing') from = run.idx + 1;
     }
@@ -339,6 +341,35 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     var x = r.extra; if (!x || !x.on || run.extra != null || run.order[run.idx] !== r.steps[extraIndex(r)].id) return;
     run.extra = 'offer';
     run.extra = slackMs(run, r, now) >= x.min * 60000 ? 'offer' : 'skipped';
+  }
+  /* Bonus time ("ボーナスタイム"): free play while a parent is still making the meal.
+     The point is the stop: the child promises first, a parent can warn "もうすぐ", then calls "できたよ",
+     and stopping within a few seconds earns a ⚡ bonus sticker. */
+  var WAIT_SAY = { commit: 'ごはんが できるまで、ボーナスタイム。「ごはん できたよ」って きこえたら、すぐ やめて たべようね。やくそく できる？',
+    play: 'ボーナスタイム。すきな あそびを していいよ', soon: 'もうすぐ ごはん だよ。きりの いい ところを みつけてね', called: 'ごはん できたよ。あそびを やめて、いただきます しよう' };
+  function waiting(run) { return run.wait === 'commit' || run.wait === 'play' || run.wait === 'soon' || run.wait === 'called'; }
+  function checkWait(run, r, now) {
+    var w = r.wait; if (!w || !w.on || run.wait != null || run.order[run.idx] !== w.before) return;
+    run.wait = 'commit'; run.waitStart = now;
+  }
+  function arrive(run, r, now) { checkWait(run, r, now); if (!waiting(run)) checkExtra(run, r, now); }
+  function waitView(run, r, head, foot) {
+    var w = r.wait, st = stepAt(run, r, run.idx), adult = '<div class="panel stack"><p class="muted" style="font-family:var(--ui)">おとなの方へ</p>';
+    if (run.wait === 'commit') return head + '<div class="panel stack center"><div class="sticker">' + w.icon + '</div><h1>ボーナスタイム！</h1>' +
+      '<p>' + st.icon + ' ' + esc(st.label) + 'が できるまで<br>' + esc(w.label) + 'を していいよ</p><hr>' +
+      '<h2>やくそく</h2><p class="promise">「ごはん できたよ」が きこえたら<br>すぐ やめて テーブルへ</p>' +
+      '<button class="go" data-a="w-ok">🤝 やくそく する！</button></div>' + adult +
+      '<button class="ghost" style="font-family:var(--ui)" data-a="w-skip">もう できている（ボーナスタイムなし）</button></div>' + foot;
+    if (run.wait === 'called') return head + '<div class="panel stack center"><div class="pie" id="wpie"><span>' + st.icon + '</span></div>' +
+      '<h1>ごはん できたよ！</h1><p>あそびを やめて テーブルへ</p><p class="step-name" id="wsec">0びょう</p><p class="muted" id="whint">' + w.fast + 'びょう いないで ⚡ボーナス</p>' +
+      '<button class="go" data-a="w-stop">🍚 やめた！ いただきます</button></div>' + foot;
+    var soon = run.wait === 'soon';
+    return head + '<div class="panel stack center"><p class="promise">' + w.icon + ' ボーナスタイム</p><div style="font-size:4rem;line-height:1">' + (soon ? '⏳' : w.icon) + '</div>' +
+      '<h1>' + (soon ? 'もうすぐ ごはん！' : esc(w.label)) + '</h1>' +
+      '<p>' + (soon ? 'きりの いい ところを みつけて<br>おしまいの じゅんび' : 'あそんで いいよ') + '</p><p class="muted" id="wplay"></p>' +
+      '<p class="muted">やくそく：「ごはん できたよ」で すぐ やめる</p><p class="slack" id="slack"></p></div>' + adult +
+      '<div class="row" style="justify-content:center">' + (soon ? '' : '<button class="ghost" style="font-family:var(--ui)" data-a="w-soon">⏳ もうすぐ できる</button>') +
+      '<button class="sunbtn" style="font-family:var(--ui)" data-a="w-call">🍚 ごはん できた！</button></div></div>' + foot;
   }
   VIEWS.run = function () {
     var run = S.run, r = run && S.routines[run.key];
@@ -352,6 +383,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       '<p class="muted center" id="left" style="text-align:center"></p>';
     var foot = (run.hist.length ? '<button class="ghost" data-a="undo">↩ ひとつ もどる</button>' : '') +
       '<div class="row spread"><button class="ghost" data-a="home">ホームへ（つづきは のこる）</button><button class="ghost" data-a="quit">' + (V.quit ? 'ほんとに やめる？' : 'やめる') + '</button></div>';
+    if (waiting(run)) return waitView(run, r, head, foot);
     if (run.extra === 'offer') return head + '<div class="panel stack center"><div class="sticker">💎</div><h1>よゆうが あるよ！</h1><p class="slack" id="slack"></p>' +
       '<p>エクストラ ステージに ちょうせん する？</p><div class="step-name">' + x.icon + ' ' + esc(x.label) + '</div><p class="muted">' + x.min + 'ふん・クリアで ボーナス シール 💎</p>' +
       '<button class="go" data-a="x-yes">ちょうせん する！</button><button class="ghost" data-a="x-no">こんどに する</button></div>' + foot;
@@ -384,25 +416,26 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     if (run.idx >= run.order.length) {
       var onTime = now <= run.goalAt + 30000, d = dateKey(), bonus = run.extra === 'done';
       var day = (S.log[d] = S.log[d] || {}), prev = day[run.key] || null;
-      day[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null, help: null, total: Math.round((now - run.startAt) / 1000), bonus: bonus };
+      var entry = day[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null, help: null, total: Math.round((now - run.startAt) / 1000), bonus: bonus, wait: run.waitRes || null };
       S.lastRun = { run: run, date: d, prev: prev };
       S.run = null; save(); unwake(); chime();
       say(onTime ? 'やったね。じかん ぴったり。' : 'さいごまで できたね。');
-      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus });
+      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus, fast: !!(run.waitRes && run.waitRes.fast), n: 1 + bonusOf(entry) });
     } else {
-      checkExtra(run, r, now); save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render();
-      say(run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。' + nextSay(run, r, 'つぎは、'));
+      arrive(run, r, now); save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render();
+      say(waiting(run) ? 'できたね。' + WAIT_SAY.commit : run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。' + nextSay(run, r, 'つぎは、'));
     }
   }
   VIEWS.done = function () {
     var r = S.routines[V.key], L = S.lastRun;
     return '<div class="panel stack center"><div class="sticker">' + (V.onTime ? '⭐' : '🌈') + '</div>' +
       '<h1>' + (V.onTime ? 'じかん ぴったり！' : 'さいごまで できた！') + '</h1>' +
-      '<p>' + esc(r.name) + 'の シールを ' + (V.bonus ? '2' : '1') + 'まい ゲット</p>' +
-      (V.bonus ? '<p class="promise">💎 ボーナス！ エクストラ ステージ クリア</p>' : '') + '<hr>' +
+      '<p>' + esc(r.name) + 'の シールを ' + (V.n || 1) + 'まい ゲット</p>' +
+      (V.bonus ? '<p class="promise">💎 ボーナス！ エクストラ ステージ クリア</p>' : '') +
+      (V.fast ? '<p class="promise">⚡ ボーナス！ ごはんで すぐ やめられた</p>' : '') + '<hr>' +
       (V.promise && V.kept == null ? '<h2>やくそく まもれた？</h2><p class="promise">🤝 ' + esc(V.promise) + '</p><div class="row" style="justify-content:center"><button class="sunbtn" data-a="kept" data-v="1">まもれた！</button><button class="ghost" data-a="kept" data-v="0">つぎは がんばる</button></div><hr>' : '') +
       (V.kept === 1 ? '<p>🤝 やくそくも まもれた。かっこいい！</p>' : '') +
-      (S.reward.text && Math.floor(totalStickers() / S.reward.every) > Math.floor((totalStickers() - (V.bonus ? 2 : 1)) / S.reward.every) ? '<p class="promise">🎁 ごほうび ゲット！<br>' + esc(S.reward.text) + '</p>' : '') +
+      (S.reward.text && Math.floor(totalStickers() / S.reward.every) > Math.floor((totalStickers() - (V.n || 1)) / S.reward.every) ? '<p class="promise">🎁 ごほうび ゲット！<br>' + esc(S.reward.text) + '</p>' : '') +
       (V.face == null ? '<h2>いまの きもちは？</h2>' +
         '<div class="row faces" style="justify-content:center"><button data-a="face" data-f="2" aria-label="うれしい">😄</button><button data-a="face" data-f="1" aria-label="ふつう">🙂</button><button data-a="face" data-f="0" aria-label="たいへんだった">😣</button></div>'
       : '<p style="font-family:var(--ui);font-weight:500;word-break:normal">おとなの方へ：声かけはどのくらい必要でしたか？</p>' +
@@ -548,17 +581,19 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   function weekSummary() {
     var rows = '', notes = [];
     ORDER.forEach(function (k) {
-      var r = S.routines[k], n = 0, on = 0, tot = 0, totN = 0, noHelp = 0, helpN = 0, kept = 0, keptN = 0, bon = 0;
+      var r = S.routines[k], n = 0, on = 0, tot = 0, totN = 0, noHelp = 0, helpN = 0, kept = 0, keptN = 0, bon = 0, wN = 0, wFast = 0, wSec = 0;
       for (var i = 0; i < 7; i++) {
         var d = new Date(); d.setDate(d.getDate() - i); var e = (S.log[dateKey(d)] || {})[k]; if (!e) continue;
         n++; if (e.onTime) on++; if (e.bonus) bon++; if (e.total != null) { tot += e.total; totN++; }
         if (e.help != null) { helpN++; if (e.help === 0) noHelp++; }
         if (e.kept != null) { keptN++; if (e.kept) kept++; }
+        if (e.wait) { wN++; wSec += e.wait.stop; if (e.wait.fast) wFast++; }
       }
       var plan = r.steps.reduce(function (a, x) { return a + x.min; }, 0);
       rows += '<tr><td>' + r.ico + '</td><td>' + n + ' 日</td><td>' + on + ' 回</td><td>' + (totN ? Math.round(tot / totN / 60) + ' 分（予定 ' + plan + '）' : '—') + '</td><td>' + (helpN ? noHelp + ' / ' + helpN : '—') + '</td></tr>';
       if (bon) notes.push(r.ico + ' エクストラ ステージをクリア: ' + bon + ' 回');
       if (keptN) notes.push(r.ico + ' 約束を守れた: ' + kept + ' / ' + keptN + ' 回');
+      if (wN) notes.push(r.ico + ' 「ごはん できたよ」で ' + r.wait.fast + ' 秒以内にやめられた: ' + wFast + ' / ' + wN + ' 回（やめるまで平均 ' + Math.round(wSec / wN) + ' 秒）');
       var stat = S.stats[k] || {};
       r.steps.forEach(function (st) {
         var a = stat[st.id]; if (!a || a.length < 2) return;
@@ -577,7 +612,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     for (var i = 0; i < 14; i++) {
       var d = new Date(); d.setDate(d.getDate() - i); var e = S.log[dateKey(d)] || {};
       if (i > 0 && !Object.keys(e).length) continue;
-      rows += '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + (i === 0 ? ' きょう' : '') + '</td>' + ORDER.map(function (k) { return '<td>' + (e[k] ? (e[k].onTime ? '⭐' : '🌈') + (e[k].bonus ? '💎' : '') : '・') + '</td>'; }).join('') + '</tr>';
+      rows += '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + (i === 0 ? ' きょう' : '') + '</td>' + ORDER.map(function (k) { return '<td>' + (e[k] ? (e[k].onTime ? '⭐' : '🌈') + (e[k].bonus ? '💎' : '') + (e[k].wait && e[k].wait.fast ? '⚡' : '') : '・') + '</td>'; }).join('') + '</tr>';
     }
     var av = AVATARS.map(function (a, i) { return i < un ? '<button class="' + (a === S.avatar ? 'sel' : '') + '" data-a="avatar" data-v="' + a + '">' + a + '</button>' : '<button disabled aria-label="まだ">❔</button>'; }).join('');
     var need = un < AVATARS.length ? 3 - (total % 3) : 0;
@@ -625,6 +660,13 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         '<input id="xm-' + k + '" data-c="xmin" data-k="' + k + '" type="number" min="1" max="60" value="' + x.min + '" aria-label="分"></div>' +
         '<label class="row">入れる場所 <select id="xb-' + k + '" data-c="xbefore" data-k="' + k + '">' + r.steps.map(function (st) { return '<option value="' + esc(st.id) + '"' + (st.id === r.steps[extraIndex(r)].id ? ' selected' : '') + '>' + esc(st.label) + ' の前</option>'; }).join('') + '</select></label>' +
         '<p class="muted">その場所に来たとき、目標時刻までの残りが「残りのステップの予定 + この分数」以上あれば、子どもに挑戦するかを聞きます。クリアするとボーナスのシール 💎 が 1 枚増えます。「延長可」のステップでは、余裕が 3 分以上あるときに「＋3ぷん」のボタンが出ます。</p>';
+      var w = r.wait;
+      if (w) s += '<hr><label class="row wrap"><input type="checkbox" id="wo-' + k + '" data-c="won" data-k="' + k + '"' + (w.on ? ' checked' : '') + '> <span><b>ボーナスタイム</b>（ごはんの準備ができるまで遊んで待つ）</span></label>' +
+        '<div class="steprow"><select id="wi-' + k + '" data-c="wicon" data-k="' + k + '" aria-label="絵">' + ICONS.map(function (ic) { return '<option' + (ic === w.icon ? ' selected' : '') + '>' + ic + '</option>'; }).join('') + '</select>' +
+        '<input id="wl-' + k + '" data-c="wlabel" data-k="' + k + '" value="' + esc(w.label) + '" maxlength="20" aria-label="あそびの名前"></div>' +
+        '<label class="row">入れる場所 <select id="wb-' + k + '" data-c="wbefore" data-k="' + k + '">' + r.steps.map(function (st) { return '<option value="' + esc(st.id) + '"' + (st.id === w.before ? ' selected' : '') + '>' + esc(st.label) + ' の前</option>'; }).join('') + '</select></label>' +
+        '<label class="row">すぐやめた とする秒数 <input id="wf-' + k + '" data-c="wfast" data-k="' + k + '" type="number" min="5" max="180" value="' + w.fast + '" style="width:80px"> 秒</label>' +
+        '<p class="muted">その場所に来ると、子どもは「できたよ、で すぐ やめる」と約束してから遊びます。準備が終わりそうなら「もうすぐ できる」（区切りを探す合図）、できたら「ごはん できた！」を押してください。合図から子どもが「やめた！」を押すまでを計り、設定の秒数以内で、1 分以上遊んでいたときはボーナスのシール ⚡ が 1 枚増えます。待っている間も出発の時計は進みます。</p>';
       if (r.promises) s += '<hr><p><b>約束の候補</b>（始める前に子どもが 1 つ選びます。空欄にした候補は出ません）</p>' + [0, 1, 2].map(function (n) {
         return '<input id="pr-' + k + '-' + n + '" data-c="promise" data-k="' + k + '" data-i="' + n + '" value="' + esc(r.promises[n] || '') + '" maxlength="30" aria-label="約束 ' + (n + 1) + '">'; }).join('');
       s += '<div class="row spread"><span class="muted">合計 ' + sum + ' 分</span><button class="mini" data-a="add" data-k="' + k + '">＋ ステップを追加</button></div></div>';
@@ -660,6 +702,16 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       if ((el = document.getElementById('left'))) el.textContent = left > 0 ? esc(r.goalWord) + 'まで あと ' + left + 'ふん' : 'じかんに なったよ。さいごまで やろう';
       var sl = slackMs(run, r, now);
       if ((el = document.getElementById('slack'))) el.textContent = sl >= 60000 ? '⏳ よゆう ' + Math.floor(sl / 60000) + 'ふん' : '';
+      if (waiting(run)) {
+        if ((el = document.getElementById('wplay'))) el.textContent = 'あそんで ' + Math.floor((now - run.waitStart) / 60000) + 'ふん';
+        if (run.wait === 'called') {
+          var ws = Math.floor((now - run.waitAt) / 1000), fs = r.wait.fast;
+          if ((el = document.getElementById('wsec'))) el.textContent = ws + 'びょう';
+          if ((el = document.getElementById('wpie'))) { el.style.setProperty('--p', Math.max(0, 100 * (1 - ws / fs))); el.classList.toggle('over', ws > fs); }
+          if ((el = document.getElementById('whint')) && ws > fs) el.textContent = 'まだ だいじょうぶ。おもちゃを おいて テーブルへ';
+        }
+        return;
+      }
       if (run.extra === 'offer') return;
       if ((el = document.getElementById('plus'))) el.hidden = sl < 180000;
       var budget = cur(run, r).min * 60000 + (run.add || 0), used = now - run.stepStart, pie = document.getElementById('pie');
@@ -729,8 +781,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       var ch2 = choicesAt(run2.order, pr2, run2.idx), s2 = +b.dataset.s, u2 = ch2 && ch2.filter(function (u) { return u[0] === s2; })[0];
       if (!u2) return;
       snap(run2, null); moveUnit(run2.order, u2[0], u2[1], run2.idx); run2.choiceAt = run2.idx; run2.stepStart = Date.now(); run2.add = 0;
-      checkExtra(run2, pr2, Date.now()); save(); beep(880, 0.15); render();
-      say(run2.extra === 'offer' ? OFFER_SAY : stepAt(run2, pr2, run2.idx).label);
+      arrive(run2, pr2, Date.now()); save(); beep(880, 0.15); render();
+      say(waiting(run2) ? WAIT_SAY.commit : run2.extra === 'offer' ? OFFER_SAY : stepAt(run2, pr2, run2.idx).label);
     }
     else if (a === 'undo') { var ur = S.routines[S.run.key]; fixRun(S.run, ur); if (undo(S.run)) { save(); beep(440, 0.15); V = {}; render(); say(undoSay(S.run, ur)); } }
     else if (a === 'undo-done') {
@@ -743,6 +795,18 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       var xr = S.routines[S.run.key]; fixRun(S.run, xr); snap(S.run, null);
       S.run.extra = a === 'x-yes' ? 'doing' : 'skipped'; S.run.stepStart = Date.now(); S.run.add = 0; save();
       if (a === 'x-yes') chime(); render(); say(a === 'x-yes' ? 'エクストラ ステージ。' + xr.extra.label : nextSay(S.run, xr, 'つぎは、'));
+    }
+    else if (a === 'w-ok' || a === 'w-soon' || a === 'w-call' || a === 'w-stop' || a === 'w-skip') {
+      var wr = S.routines[S.run.key], wrun = S.run, wnow = Date.now(); fixRun(wrun, wr); if (!waiting(wrun)) return;
+      snap(wrun, null);
+      if (a === 'w-ok') { wrun.wait = 'play'; wrun.waitStart = wnow; save(); chime(); render(); say(WAIT_SAY.play); return; }
+      if (a === 'w-soon') { wrun.wait = 'soon'; save(); beep(660, 0.25); render(); say(WAIT_SAY.soon); return; }
+      if (a === 'w-call') { wrun.wait = 'called'; wrun.waitAt = wnow; save(); beep(880, 0.2); beep(660, 0.3, 0.25); render(); say(WAIT_SAY.called); return; }
+      if (a === 'w-skip') { wrun.wait = 'skipped'; wrun.stepStart = wnow; wrun.add = 0; arrive(wrun, wr, wnow); save(); render(); say(wrun.extra === 'offer' ? OFFER_SAY : nextSay(wrun, wr, 'つぎは、')); return; }
+      var stopSec = Math.round((wnow - wrun.waitAt) / 1000), played = Math.round((wrun.waitAt - wrun.waitStart) / 1000), fast = stopSec <= wr.wait.fast && played >= 60;
+      wrun.wait = 'done'; wrun.waitRes = { play: played, stop: stopSec, fast: fast }; wrun.stepStart = wnow; wrun.add = 0;
+      checkExtra(wrun, wr, wnow); save(); if (fast) chime(); else beep(880, 0.15); render();
+      say((fast ? 'すぐ やめられたね。かっこいい。ボーナス ゲット。' : 'やめられたね。') + 'いただきます。');
     }
     else if (a === 'plus') { var pr = S.routines[S.run.key]; if (slackMs(S.run, pr, Date.now()) >= 180000) { S.run.add = (S.run.add || 0) + 180000; save(); beep(660, 0.15); tick(); } }
     else if (a === 'quit') { if (V.quit) { S.run = null; save(); unwake(); go('home'); } else { V.quit = true; render(); } }
@@ -804,6 +868,11 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (c === 'xlabel') r.extra.label = e.target.value.trim() || 'エクストラ';
     else if (c === 'xmin') r.extra.min = Math.max(1, Math.min(60, Math.round(+e.target.value) || 5));
     else if (c === 'xbefore') r.extra.before = e.target.value;
+    else if (c === 'won') r.wait.on = e.target.checked;
+    else if (c === 'wicon') r.wait.icon = e.target.value;
+    else if (c === 'wlabel') r.wait.label = e.target.value.trim() || 'すきな あそび';
+    else if (c === 'wbefore') r.wait.before = e.target.value;
+    else if (c === 'wfast') r.wait.fast = Math.max(5, Math.min(180, Math.round(+e.target.value) || 30));
     else if (c === 'rwtext') S.reward.text = e.target.value.trim();
     else if (c === 'rwevery') S.reward.every = Math.max(3, Math.min(30, Math.round(+e.target.value) || 10));
     else if (c === 'voice') S.settings.voice = e.target.checked;

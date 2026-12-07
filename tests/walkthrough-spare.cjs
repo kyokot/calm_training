@@ -25,7 +25,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="start"][data-k="morning"]'); await tickNow(p);
     let s = await slackMin(p); if (s < 19 || s > 20) errs.push('initial spare: ' + s);
     if (await p.$('#plus')) errs.push('plus button on a non-flexible step');
-    await p.click('[data-a="stepdone"]'); await p.click('[data-a="stepdone"]'); await tickNow(p);
+    await p.click('[data-a="stepdone"]'); await p.click('[data-a="stepdone"]'); await p.click('[data-a="w-skip"]'); await tickNow(p);
     // now on breakfast (flexible); two instant steps freed 15 more minutes
     s = await slackMin(p); if (s < 34 || s > 35) errs.push('spare at breakfast: ' + s);
     if (!(await p.isVisible('#plus'))) errs.push('plus button hidden with spare time');
@@ -66,6 +66,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="start"][data-k="morning"]'); await tickNow(p);
     if (await slackMin(p)) errs.push('spare shown when behind');
     for (let i = 0; i < 2; i++) { await p.clock.fastForward(10 * 60000); await p.click('[data-a="stepdone"]'); }
+    await p.click('[data-a="w-skip"]');
     await tickNow(p);
     if (await p.isVisible('#plus')) errs.push('plus button shown without spare time');
     await p.clock.fastForward(12 * 60000); await p.click('[data-a="stepdone"]');
@@ -81,7 +82,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const old = () => { if (!localStorage.getItem('junbi-v1')) localStorage.setItem('junbi-v1', JSON.stringify({ routines: { morning: { name: 'あさ', ico: '☀️', goal: '08:00', goalWord: 'しゅっぱつ', steps: [{ id: 'm3', icon: '🍚', label: 'ごはん', min: 20 }, { id: 'm4', icon: '🎒', label: 'じゅんび', min: 5 }] }, evening: { name: 'よる', ico: '🌙', goal: '20:30', goalWord: 'おやすみ', steps: [{ id: 'e1', icon: '🛁', label: 'おふろ', min: 5 }] }, pickup: { name: 'おむかえ', ico: '🏫', goal: '', goalWord: 'もん', steps: [{ id: 'p1', icon: '👟', label: 'くつ', min: 2 }] } }, settings: { voice: true, sound: true }, avatar: '🐰', log: {}, stats: {}, run: null })); };
     const p = await open('2026-12-03T07:00:00', 'light', old);
     let st = await p.evaluate(() => null);
-    await p.click('[data-a="start"][data-k="morning"]'); await tickNow(p);
+    await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="w-skip"]'); await tickNow(p);
     if (!(await p.isVisible('#plus'))) errs.push('migrated breakfast is not flexible');
     await p.click('[data-a="stepdone"]');
     if (!(await p.$('[data-a="x-no"]'))) errs.push('migrated routine has no extra stage');
@@ -99,7 +100,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="home"]');
     st = await state(p);
     if (st.routines.morning.extra.on || st.routines.evening.extra.label !== 'えにっき') errs.push('extra settings not saved');
-    await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="stepdone"]');
+    await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="w-skip"]'); await p.click('[data-a="stepdone"]');
     if (await p.$('[data-a="x-yes"]')) errs.push('offer shown although switched off');
     await p.context().close();
   }
