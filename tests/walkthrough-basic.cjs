@@ -7,7 +7,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
   const errs = [];
   for (const scheme of ['light', 'dark']) {
     const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, colorScheme: scheme });
-    const p = await ctx.newPage(); p.setDefaultTimeout(6000);
+    const p = await ctx.newPage(); p.setDefaultTimeout(6000); await p.addLocatorHandler(p.locator('.cel'), async o => { while (await o.isVisible()) await o.click(); }, { noWaitAfter: true }); // tap away the celebration
     p.on('pageerror', e => errs.push(scheme + ': ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text())) errs.push(scheme + ' console: ' + m.text()); });
     await p.clock.install({ time: new Date('2026-12-03T07:20:00') });

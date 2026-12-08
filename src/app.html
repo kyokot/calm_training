@@ -136,6 +136,23 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
 @keyframes glow { from { box-shadow: 0 0 0 0 var(--sun); } to { box-shadow: 0 0 0 6px var(--sun); } }
 @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-18px); } }
+/* full-screen celebration of a new sticker or companion */
+.cel { position: fixed; inset: 0; z-index: 50; width: 100%; margin: 0; padding: 16px; border: 0; border-radius: 0; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: inherit; color: var(--ink);
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+.cel .rays { position: absolute; left: 50%; top: 45%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax; border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--sun) 38%, transparent) 0 9deg, transparent 9deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0 18%, transparent 55%); mask: radial-gradient(circle, #000 0 18%, transparent 55%); animation: spin 14s linear infinite; }
+.cel .kind { position: relative; font-weight: 900; font-size: 1.6rem; color: var(--go); animation: rise 0.5s ease-out both; }
+.cel .huge { position: relative; font-size: min(64vw, 44vh); line-height: 1.05; animation: celpop 0.9s cubic-bezier(.2,1.5,.4,1) both; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.22)); }
+.cel .newb { position: relative; background: var(--stop); color: #fff; font-family: var(--ui); font-weight: 800; padding: 4px 14px; border-radius: 999px; font-size: 1.1rem; animation: rise 0.5s 0.5s ease-out both; }
+.cel .tap { position: relative; font-size: 1rem; color: var(--ink); background: var(--card); padding: 4px 14px; border-radius: 999px; animation: rise 0.5s 0.9s ease-out both; }
+.cel .sp { position: absolute; font-size: 2rem; animation: twinkle 1.6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes celpop { 0% { transform: scale(0) rotate(-25deg); } 70% { transform: scale(1.08) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .cel .rays, .cel .sp { animation: none; } .cel .huge { animation-duration: 0.01s; } }
 @keyframes pop { from { transform: scale(0) rotate(-30deg); } to { transform: scale(1) rotate(0); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -512,13 +529,28 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       S.lastRun = { run: run, date: d, prev: prev };
       S.run = null; save(); unwake(); chime();
       say(onTime ? 'やったね。じかん ぴったり。' : 'さいごまで できたね。');
-      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus, fast: !!(run.waitRes && run.waitRes.fast), n: 1 + bonusOf(entry), st: got, newSt: newSt });
+      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus, fast: !!(run.waitRes && run.waitRes.fast), n: 1 + bonusOf(entry), st: got, newSt: newSt, cel: celQueue(got, newSt, unlocked(totalStickers() - 1 - bonusOf(entry))) });
     } else {
       arrive(run, r, now); save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render();
       say(waiting(run) ? 'できたね。' + waitSay(run, r) : run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。' + nextSay(run, r, 'つぎは、'));
     }
   }
-  VIEWS.done = function () {
+  // What the full-screen celebration shows, one after another: each sticker, then a companion that just unlocked.
+  function celQueue(got, newSt, unBefore) {
+    var q = got.map(function (x, i) { return { e: x, kind: i ? 'ボーナス シール！' : 'シール ゲット！', isNew: newSt.indexOf(x) >= 0 }; });
+    for (var i = unBefore; i < unlocked(); i++) q.push({ e: AVATARS[i], kind: 'あたらしい なかま！', isNew: false, mate: true });
+    return q;
+  }
+  function celView() {
+    var c = V.cel && V.cel[0]; if (!c) return '';
+    var sp = [[8, 14], [84, 10], [14, 70], [80, 76], [50, 6], [6, 42], [90, 44]].map(function (q, i) {
+      return '<span class="sp" aria-hidden="true" style="left:' + q[0] + '%;top:' + q[1] + '%;animation-delay:' + (i * 0.23) + 's">' + (i % 2 ? '✨' : '⭐') + '</span>'; }).join('');
+    return '<button class="cel" data-a="cel-next" aria-label="つぎへ"><span class="rays" aria-hidden="true"></span>' + sp +
+      '<span class="kind">' + c.kind + '</span><span class="huge">' + c.e + '</span>' + (c.isNew ? '<span class="newb">NEW!</span>' : '') +
+      (c.mate ? '<span class="tap">シールちょうで えらべるよ</span>' : '') + '<span class="tap">タップして つぎへ</span></button>';
+  }
+  VIEWS.done = function () { return doneView() + celView(); };
+  function doneView() {
     var r = S.routines[V.key], L = S.lastRun;
     return '<div class="panel stack center"><div class="sticker">' + (V.onTime ? '⭐' : '🌈') + '</div>' +
       '<h1>' + (V.onTime ? 'じかん ぴったり！' : 'さいごまで できた！') + '</h1>' +
@@ -535,7 +567,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       : '<p style="font-family:var(--ui);font-weight:500;word-break:normal">おとなの方へ：声かけはどのくらい必要でしたか？</p>' +
         '<div class="row" style="justify-content:center">' + ['ほぼなし', 'すこし', 'たくさん'].map(function (t, n) { return '<button class="ghost" style="font-family:var(--ui)" data-a="help" data-v="' + n + '">' + t + '</button>'; }).join('') + '</div>') + '</div>' +
       (L && L.date === V.date && L.run.key === V.key ? '<button class="ghost" data-a="undo-done">↩ さいごの ステップに もどる</button>' : '');
-  };
+  }
 
   /* ---- choose one promise before a routine that has them (pickup) ---- */
   VIEWS.promise = function () {
@@ -965,6 +997,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (a === 'breathe') go('breathe');
     else if (a === 'br-start') { wake(); go('breathe', { t0: Date.now() }); }
     else if (a === 'stickers') go('stickers');
+    else if (a === 'cel-next') { V.cel.shift(); render(); var nc = V.cel[0]; if (nc) { chime(); say(nc.kind.replace('！', '')); } }
     else if (a === 'calday') { V.sel = b.dataset.d; render(); var dd = document.getElementById('day'); if (dd && dd.scrollIntoView) dd.scrollIntoView({ block: 'nearest' }); }
     else if (a === 'calmo') { V.mo = Math.min(0, (V.mo || 0) + (+b.dataset.v)); V.sel = null; render(); }
     else if (a === 'avatar') { S.avatar = b.dataset.v; save(); render(); }

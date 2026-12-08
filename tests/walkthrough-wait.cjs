@@ -7,7 +7,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
   const b = await chromium.launch(); const errs = [];
   const open = async (scheme, time) => {
     const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, colorScheme: scheme || 'light' });
-    const p = await ctx.newPage(); p.setDefaultTimeout(6000);
+    const p = await ctx.newPage(); p.setDefaultTimeout(6000); await p.addLocatorHandler(p.locator('.cel'), async o => { while (await o.isVisible()) await o.click(); }, { noWaitAfter: true }); // tap away the celebration
     p.on('pageerror', e => errs.push('pageerror: ' + e.message));
     await p.addInitScript(() => {
       window.__said = [];

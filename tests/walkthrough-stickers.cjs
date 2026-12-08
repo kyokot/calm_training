@@ -21,6 +21,21 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     // finish the (one-step) morning: a new sticker with NEW!
     await p.click('[data-a="start"][data-k="morning"]');
     for (let g = 0; g < 10; g++) { const t = await p.$('[data-a="w-skip"], [data-a="w-ready"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
+    // full-screen celebration: the sticker, then the companion that just unlocked, then gone
+    if (!(await p.isVisible('.cel'))) errs.push('no celebration overlay');
+    else {
+      if (!/シール ゲット/.test(await p.textContent('.cel .kind')) || !/NEW/.test(await p.textContent('.cel'))) errs.push('celebration text: ' + await p.textContent('.cel'));
+      await p.waitForTimeout(1000); await shot('cel-sticker');
+      const big = await p.$eval('.cel .huge', x => x.getBoundingClientRect().height); if (big < 200) errs.push('sticker not huge: ' + big);
+      const first = await p.textContent('.cel .huge');
+      await p.click('.cel');
+      if (!/なかま/.test(await p.textContent('.cel .kind')) || (await p.textContent('.cel .huge')) !== '🐻') errs.push('companion celebration missing');
+      await p.waitForTimeout(1000); await shot('cel-mate');
+      await p.click('.cel');
+      if (await p.$('.cel')) errs.push('celebration did not close');
+      const sv = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1')).log['2026-12-08'].morning.st[0]);
+      if (first !== sv) errs.push('celebrated sticker differs from saved');
+    }
     const newst = await p.$$eval('.newst', xs => xs.map(x => x.textContent));
     if (newst.length !== 1 || !/NEW/.test(newst[0])) errs.push('done screen stickers: ' + JSON.stringify(newst));
     // 2 old stickers + 1 new = 3: the second companion unlocks
