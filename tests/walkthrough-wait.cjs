@@ -61,7 +61,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const e = Object.values((await state(p)).log)[0].morning;
     if (!e.wait || !e.wait.fast || e.wait.stop < 10 || e.wait.stop > 11 || e.wait.play < 360) errs.push('log: ' + JSON.stringify(e.wait));
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
-    if (!/⚡/.test(await p.textContent('tbody')) || !/ぜんぶで 2まい/.test(await p.textContent('#app'))) errs.push('sticker book lacks ⚡');
+    if (!/⚡/.test(await p.textContent('#day')) || !/ぜんぶで 2まい/.test(await p.textContent('#app'))) errs.push('sticker book lacks ⚡');
     await p.context().close();
   }
 

@@ -54,7 +54,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     if (!/ボーナス/.test(done) || !/2まい/.test(done) || !/ぴったり/.test(done)) errs.push('done screen: ' + done.slice(0, 120));
     await shot('bonus');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
-    if (!/💎/.test(await p.textContent('tbody')) || !/ぜんぶで 2まい/.test(await p.textContent('#app'))) errs.push('sticker book lacks bonus');
+    if (!/💎/.test(await p.textContent('#day')) || !/ぜんぶで 2まい/.test(await p.textContent('#app'))) errs.push('sticker book lacks bonus');
     const st = await state(p); const e = Object.values(st.log)[0].morning;
     if (!e.bonus || !(st.stats.morning.x && st.stats.morning.x[0] >= 470)) errs.push('log/stats: ' + JSON.stringify([e, st.stats.morning]));
     await p.context().close();

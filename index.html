@@ -15,7 +15,7 @@
 /* Layout: one column, one big thing per screen, one big button at the bottom of each card. */
 :root {
   --bg: #E6F2FA; --card: #FFFFFF; --ink: #16324A; --muted: #5B7488;
-  --sun: #FFC02E; --go: #1F9D6B; --stop: #E5553B; --line: #C9DDEA; --track: #DCEAF3;
+  --sun: #FFC02E; --go: #1F9D6B; --stop: #E5553B; --line: #C9DDEA; --track: #DCEAF3; --sil: grayscale(1) brightness(0);
   --on-go: #FFFFFF; --on-sun: #3A2A00;
   --kid: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", sans-serif;
   --ui: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
@@ -23,13 +23,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0E1C2A; --card: #182C3F; --ink: #EAF3F9; --muted: #9DB4C6;
-    --sun: #FFCB4D; --go: #35B985; --stop: #F0705A; --line: #2A435A; --track: #22394E;
+    --sun: #FFCB4D; --go: #35B985; --stop: #F0705A; --line: #2A435A; --track: #22394E; --sil: grayscale(1) brightness(0) invert(1);
     --on-go: #06241A; --on-sun: #3A2A00; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0E1C2A; --card: #182C3F; --ink: #EAF3F9; --muted: #9DB4C6;
-  --sun: #FFCB4D; --go: #35B985; --stop: #F0705A; --line: #2A435A; --track: #22394E;
+  --sun: #FFCB4D; --go: #35B985; --stop: #F0705A; --line: #2A435A; --track: #22394E; --sil: grayscale(1) brightness(0) invert(1);
   --on-go: #06241A; --on-sun: #3A2A00; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -98,6 +98,19 @@ table { width: 100%; border-collapse: collapse; font-family: var(--ui); font-wei
 th { white-space: nowrap; }
 th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; }
 th:first-child, td:first-child { text-align: left; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; font-family: var(--ui); }
+.cal .dow { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 2px 0; }
+.cal button { min-height: 58px; padding: 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; font: inherit; color: inherit; }
+.cal button .n { font-size: 0.72rem; color: var(--muted); align-self: flex-start; padding-left: 3px; }
+.cal button .e { font-size: 1.05rem; line-height: 1.1; word-break: break-all; text-align: center; }
+.cal button.today { border: 2px solid var(--go); }
+.cal button.sel { box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 40%, transparent); }
+.cal .blank { min-height: 58px; }
+.zukan { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
+.zukan span { font-size: 1.8rem; text-align: center; line-height: 1.4; }
+.zukan .sil { filter: var(--sil); opacity: 0.16; }
+.newst { font-size: 4.5rem; line-height: 1.3; animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+.newst small { display: block; margin-top: 4px; line-height: 1; font-size: 0.8rem; font-family: var(--ui); color: var(--go); font-weight: 700; }
 .avatars button { font-size: 2rem; min-width: 60px; border: 2px solid var(--line); }
 .avatars button.sel { border-color: var(--go); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 35%, transparent); }
 .parent { font-family: var(--ui); font-weight: 500; font-size: 16px; word-break: normal; }
@@ -135,6 +148,32 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   var KEY = 'junbi-v1';
   var ICONS = ['✏️','📖','🧵','💨','🚽','👕','🍚','🎒','🪥','🧼','🛁','🛏️','🧸','👟','👋','🤝','📚','🥛','🧦','🧥','💊','🚿','🧴','🪮','📖','🎹','🐶','⭐'];
   var AVATARS = ['🐰','🐻','🦊','🐼','🐧','🦁','🦄','🐲'];
+  /* Sticker collection: each finished routine draws a sticker, preferring ones not yet collected.
+     Bonus stickers (💎 extra stage, ⚡ quick stop) come from the rare "キラキラ" series. */
+  var SERIES = [
+    { n: 'どうぶつ', l: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦆','🦉','🐴','🦓','🦒','🐘','🦛','🦏','🐪','🦘','🦥','🦔','🐿️','🦫','🐑','🐐'] },
+    { n: 'うみ', l: ['🐳','🐋','🐬','🦭','🐟','🐠','🐡','🦈','🐙','🦑','🦀','🦞','🦐','🐚','🐢','🦦'] },
+    { n: 'むし', l: ['🦋','🐛','🐝','🐞','🦗','🐜','🪲','🐌','🪱','🦟'] },
+    { n: 'きょうりゅう', l: ['🦖','🦕','🐊','🦎','🐍','🐉'] },
+    { n: 'のりもの', l: ['🚗','🚕','🚙','🚌','🏎️','🚓','🚑','🚒','🚐','🚚','🚜','🚲','🛴','🛵','🚂','🚄','🚅','🚃','🚝','✈️','🚁','🚀','🛸','⛵','🚤','🚢','🛶','🚠'] },
+    { n: 'たべもの', l: ['🍎','🍊','🍋','🍌','🍉','🍇','🍓','🍒','🍑','🥭','🍍','🥝','🍅','🥕','🌽','🥦','🍙','🍞','🥐','🍕','🍔','🍟','🍳','🍤','🍣','🍜','🍩','🍪','🎂','🍰','🧁','🍦','🍮','🍭','🍬','🍫'] },
+    { n: 'しぜん', l: ['🌸','🌻','🌷','🌹','🌼','🍀','🍁','🍂','🍄','🌵','🌲','🌴','☀️','🌙','☁️','⛄','🌊','🔥','❄️','🌍','⛰️','🌋'] },
+    { n: 'あそび', l: ['⚽','🏀','⚾','🎾','🏐','🏈','🪀','🪁','🎈','🎨','🧩','🎲','🎹','🥁','🎺','🎸','🎻','🛝','🎠','🎡','🎢','🏰'] },
+    { n: 'キラキラ', rare: true, l: ['💎','👑','🏆','🥇','🦄','🌟','✨','🎁','🔮','🪄','🧚','🧜','🌠','🎆','🎇','🪐','🦚','🦜','🐲','🌈','💖','🎀'] }
+  ];
+  var NORMAL = [], RARE = [];
+  SERIES.forEach(function (x) { (x.rare ? RARE : NORMAL).push.apply(x.rare ? RARE : NORMAL, x.l); });
+  function hashPick(str, list) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return list[h % list.length]; }
+  // Stickers of one log entry; entries saved before the collection existed get stable ones from their date.
+  function stickersOf(e, d, k) {
+    if (e.st && e.st.length) return e.st;
+    var out = [hashPick(d + k, NORMAL)]; for (var b = 0; b < bonusOf(e); b++) out.push(hashPick(d + k + b, RARE)); return out;
+  }
+  function collected() { var c = {}; for (var d in S.log) for (var k in S.log[d]) stickersOf(S.log[d][k], d, k).forEach(function (x) { c[x] = (c[x] || 0) + 1; }); return c; }
+  function drawSticker(rare, have) {
+    var pool = rare ? RARE : NORMAL, fresh = pool.filter(function (x) { return !have[x]; });
+    var list = fresh.length ? fresh : pool, x = list[Math.floor(Math.random() * list.length)]; have[x] = (have[x] || 0) + 1; return x;
+  }
   var DEF = {
     routines: {
       morning: { name: 'あさの じゅんび', ico: '☀️', goal: '08:00', goalWord: 'しゅっぱつ', extra: { on: true, icon: '✏️', label: 'くもん', min: 10, before: 'm4' }, wait: { on: true, icon: '🧩', label: 'すきな あそび', before: 'm3', fast: 30, min: 5, table: 'おはしを ならべる' }, steps: [
@@ -461,11 +500,14 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     if (run.idx >= run.order.length) {
       var onTime = now <= run.goalAt + 30000, d = dateKey(), bonus = run.extra === 'done';
       var day = (S.log[d] = S.log[d] || {}), prev = day[run.key] || null;
+      var have = collected();
       var entry = day[run.key] = { onTime: onTime, at: now, face: null, promise: run.promise || null, kept: null, help: null, total: Math.round((now - run.startAt) / 1000), bonus: bonus, wait: run.waitRes || null };
+      var got = [drawSticker(false, have)]; for (var gb = 0; gb < bonusOf(entry); gb++) got.push(drawSticker(true, have));
+      entry.st = got; var newSt = got.filter(function (x) { return have[x] === 1; });
       S.lastRun = { run: run, date: d, prev: prev };
       S.run = null; save(); unwake(); chime();
       say(onTime ? 'やったね。じかん ぴったり。' : 'さいごまで できたね。');
-      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus, fast: !!(run.waitRes && run.waitRes.fast), n: 1 + bonusOf(entry) });
+      go('done', { key: run.key, onTime: onTime, date: d, promise: run.promise || null, bonus: bonus, fast: !!(run.waitRes && run.waitRes.fast), n: 1 + bonusOf(entry), st: got, newSt: newSt });
     } else {
       arrive(run, r, now); save(); beep(880, 0.15); beep(1175, 0.2, 0.12); render();
       say(waiting(run) ? 'できたね。' + waitSay(run, r) : run.extra === 'offer' ? 'できたね。' + OFFER_SAY : 'できたね。' + nextSay(run, r, 'つぎは、'));
@@ -476,6 +518,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     return '<div class="panel stack center"><div class="sticker">' + (V.onTime ? '⭐' : '🌈') + '</div>' +
       '<h1>' + (V.onTime ? 'じかん ぴったり！' : 'さいごまで できた！') + '</h1>' +
       '<p>' + esc(r.name) + 'の シールを ' + (V.n || 1) + 'まい ゲット</p>' +
+      (V.st ? '<div class="row" style="justify-content:center;gap:18px">' + V.st.map(function (x) { return '<div class="newst">' + x + (V.newSt.indexOf(x) >= 0 ? '<small>NEW!</small>' : '') + '</div>'; }).join('') + '</div>' : '') +
       (V.bonus ? '<p class="promise">💎 ボーナス！ エクストラ ステージ クリア</p>' : '') +
       (V.fast ? '<p class="promise">⚡ ボーナス！ あいずで すぐ やめられた</p>' : '') + '<hr>' +
       (V.promise && V.kept == null ? '<h2>やくそく まもれた？</h2><p class="promise">🤝 ' + esc(V.promise) + '</p><div class="row" style="justify-content:center"><button class="sunbtn" data-a="kept" data-v="1">まもれた！</button><button class="ghost" data-a="kept" data-v="0">つぎは がんばる</button></div><hr>' : '') +
@@ -653,16 +696,36 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
 
   /* ---- sticker book ---- */
   VIEWS.stickers = function () {
-    var total = totalStickers(), un = unlocked(), rows = '';
-    for (var i = 0; i < 14; i++) {
-      var d = new Date(); d.setDate(d.getDate() - i); var e = S.log[dateKey(d)] || {};
-      if (i > 0 && !Object.keys(e).length) continue;
-      rows += '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + (i === 0 ? ' きょう' : '') + '</td>' + ORDER.map(function (k) { return '<td>' + (e[k] ? (e[k].onTime ? '⭐' : '🌈') + (e[k].bonus ? '💎' : '') + (e[k].wait && e[k].wait.fast ? '⚡' : '') : '・') + '</td>'; }).join('') + '</tr>';
+    var total = totalStickers(), un = unlocked(), have = collected();
+    var now = new Date(), off = V.mo || 0, first = new Date(now.getFullYear(), now.getMonth() + off, 1), y = first.getFullYear(), m = first.getMonth();
+    var days = new Date(y, m + 1, 0).getDate(), sel = V.sel || dateKey(now), cells = '';
+    ['にち', 'げつ', 'か', 'すい', 'もく', 'きん', 'ど'].forEach(function (w) { cells += '<div class="dow">' + w + '</div>'; });
+    for (var b = 0; b < first.getDay(); b++) cells += '<div class="blank"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = dateKey(new Date(y, m, d)), e = S.log[key] || {}, st = [];
+      ORDER.forEach(function (k) { if (e[k]) st = st.concat(stickersOf(e[k], key, k)); });
+      cells += '<button data-a="calday" data-d="' + key + '" class="' + (key === dateKey(now) ? 'today ' : '') + (key === sel ? 'sel' : '') + '"><span class="n">' + d + '</span><span class="e">' +
+        st.slice(0, 3).join('') + (st.length > 3 ? '<small>+' + (st.length - 3) + '</small>' : '') + '</span></button>';
     }
+    var se = S.log[sel] || {}, sp = sel.split('-'), det = '';
+    ORDER.forEach(function (k) {
+      var e = se[k]; if (!e) return;
+      det += '<p>' + S.routines[k].ico + ' ' + (e.onTime ? '⭐ じかん ぴったり' : '🌈 さいごまで できた') + (e.bonus ? ' 💎' : '') + (e.wait && e.wait.fast ? ' ⚡' : '') + '<br><span style="font-size:2rem">' + stickersOf(e, sel, k).join(' ') + '</span></p>';
+    });
+    var nHave = 0, zukan = SERIES.map(function (x) {
+      var got = x.l.filter(function (c) { return have[c]; }).length; nHave += got;
+      return '<h3>' + esc(x.n) + ' <span class="muted">' + got + ' / ' + x.l.length + '</span></h3><div class="zukan">' +
+        x.l.map(function (c) { return have[c] ? '<span title="' + have[c] + 'まい">' + c + '</span>' : '<span class="sil" aria-label="まだ">' + c + '</span>'; }).join('') + '</div>';
+    }).join('');
     var av = AVATARS.map(function (a, i) { return i < un ? '<button class="' + (a === S.avatar ? 'sel' : '') + '" data-a="avatar" data-v="' + a + '">' + a + '</button>' : '<button disabled aria-label="まだ">❔</button>'; }).join('');
     var need = un < AVATARS.length ? 3 - (total % 3) : 0;
     return back() + '<div class="panel stack"><div class="row spread"><h1>シールちょう</h1><span>ぜんぶで ' + total + 'まい</span></div>' +
-      '<p class="muted">⭐ じかん ぴったり　🌈 さいごまで できた　💎 ボーナス</p><table><thead><tr><th>ひ</th>' + ORDER.map(function (k) { return '<th>' + S.routines[k].ico + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="row spread"><button class="mini" data-a="calmo" data-v="-1" aria-label="まえの つき">◀</button><h2>' + y + 'ねん ' + (m + 1) + 'がつ</h2><button class="mini" data-a="calmo" data-v="1" aria-label="つぎの つき"' + (off >= 0 ? ' disabled' : '') + '>▶</button></div>' +
+      '<div class="cal" id="cal">' + cells + '</div>' +
+      '<div id="day"><h3>' + (+sp[1]) + 'がつ ' + (+sp[2]) + 'にち</h3>' + (det || '<p class="muted">この ひは まだ シールが ないよ</p>') + '</div>' +
+      '<p class="muted">⭐ じかん ぴったり　🌈 さいごまで できた　💎 エクストラ クリア　⚡ すぐ やめられた</p></div>' +
+      '<div class="panel stack"><div class="row spread"><h2>シール ずかん</h2><span>' + nHave + ' / ' + (NORMAL.length + RARE.length) + 'しゅるい</span></div>' +
+      '<p class="muted">くろい シールは まだ もっていない シール。キラキラは ボーナスで もらえるよ</p>' + zukan + '</div>' +
       '<div class="panel stack"><h2>なかまを えらぶ</h2><div class="row avatars">' + av + '</div>' + (need ? '<p class="muted">あと ' + need + 'まいで あたらしい なかま</p>' : '') + '</div>' + rewardPanel(total);
   };
 
@@ -885,6 +948,8 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     else if (a === 'breathe') go('breathe');
     else if (a === 'br-start') { wake(); go('breathe', { t0: Date.now() }); }
     else if (a === 'stickers') go('stickers');
+    else if (a === 'calday') { V.sel = b.dataset.d; render(); var dd = document.getElementById('day'); if (dd && dd.scrollIntoView) dd.scrollIntoView({ block: 'nearest' }); }
+    else if (a === 'calmo') { V.mo = Math.min(0, (V.mo || 0) + (+b.dataset.v)); V.sel = null; render(); }
     else if (a === 'avatar') { S.avatar = b.dataset.v; save(); render(); }
     else if (a === 'mv') { var j = i + (+b.dataset.d), t = r.steps[i]; r.steps[i] = r.steps[j]; r.steps[j] = t; save(); render(); }
     else if (a === 'del') { r.steps.splice(i, 1); save(); render(); }

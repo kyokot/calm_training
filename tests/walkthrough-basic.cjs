@@ -30,7 +30,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await shot('done');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
     await shot('stickers'); await ovf('stickers');
-    const row = await p.textContent('tbody tr'); if (!/⭐/.test(row)) errs.push('sticker row: ' + row);
+    const row = await p.textContent('#day'); if (!/⭐/.test(row)) errs.push('sticker row: ' + row);
     await p.click('[data-a="home"]');
     // evening started in the morning -> practice mode on planned total; finish late -> rainbow
     await p.click('[data-k="evening"]');
