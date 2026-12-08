@@ -25,7 +25,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const hint = await p.textContent('#hint'); if (!/そろそろ/.test(hint)) errs.push('overrun hint missing: ' + hint);
     // leave and resume
     await p.click('[data-a="home"]'); await p.click('[data-a="resume"]');
-    for (let i = 0; i < 3; i++) { for (const sk of ['w-skip', 'x-no']) if (await p.$(`[data-a="${sk}"]`)) await p.click(`[data-a="${sk}"]`); await p.click('[data-a="stepdone"]'); await p.clock.fastForward(60000); }
+    for (let i = 0; i < 3; i++) { for (const sk of ['w-skip', 'w-ready', 'x-no']) if (await p.$(`[data-a="${sk}"]`)) await p.click(`[data-a="${sk}"]`); await p.click('[data-a="stepdone"]'); await p.clock.fastForward(60000); }
     const h1 = await p.textContent('h1'); if (!/ぴったり/.test(h1)) errs.push('done title: ' + h1);
     await shot('done');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');

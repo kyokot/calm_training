@@ -5,7 +5,7 @@ const out = process.argv[2] || require('os').tmpdir();
 const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.html');
 (async () => {
   const b = await chromium.launch(); const errs = [];
-  const open = async scheme => {
+  const open = async (scheme, time) => {
     const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, colorScheme: scheme || 'light' });
     const p = await ctx.newPage(); p.setDefaultTimeout(6000);
     p.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -14,7 +14,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
       window.SpeechSynthesisUtterance = function (t) { this.text = t; };
       Object.defineProperty(window, 'speechSynthesis', { value: { speak: u => window.__said.push(u.text), cancel() {}, getVoices: () => [] } });
     });
-    await p.clock.install({ time: new Date('2026-12-07T07:00:00') });
+    await p.clock.install({ time: new Date(time || '2026-12-07T07:00:00') });
     await p.goto(url);
     return p;
   };
@@ -100,6 +100,55 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const st = await state(p); if (st.routines.morning.wait.on || st.routines.morning.wait.fast !== 20) errs.push('wait settings not saved');
     await toWait(p);
     if (await p.$('[data-a="w-ok"]')) errs.push('bonus time shown although switched off');
+    await p.context().close();
+  }
+
+  // 3. no bonus time without spare time: late morning, and an evening started after bedtime
+  {
+    const p = await open('light', '2026-12-07T07:35:00');
+    await toWait(p);
+    if (await p.$('[data-a="w-ok"]')) errs.push('bonus time offered with 25 min to go and 25 planned');
+    if (!/ごはん まち/.test(await p.textContent('h1')) || !/おはしを/.test(await p.textContent('.step-name'))) errs.push('late morning: no meal-wait screen');
+    if (!/おはしをならべる/.test(await lastSaid(p))) errs.push('meal wait not spoken: ' + await lastSaid(p));
+    await p.screenshot({ path: `${out}/w-table.png`, fullPage: true }); await ovf(p, 'table');
+    await p.clock.fastForward(4 * 60000);
+    await p.click('[data-a="w-ready"]');
+    if (!/あさごはん/.test(await p.textContent('.step-name'))) errs.push('ready did not start breakfast');
+    await p.click('[data-a="undo"]');
+    if (!(await p.$('[data-a="w-ready"]'))) errs.push('undo did not return to meal wait');
+    await p.context().close();
+    const q = await open('light', '2026-12-07T21:00:00');
+    await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('junbi-v1') || 'null'); });
+    // switch the evening bonus time on, then start after bedtime
+    const g = await q.$('#parent-gate'); await g.scrollIntoViewIfNeeded(); const bb = await g.boundingBox();
+    await q.mouse.move(bb.x + 20, bb.y + 20); await q.mouse.down(); await q.clock.fastForward(1500); await q.mouse.up();
+    await q.check('#wo-evening'); await q.click('[data-a="home"]');
+    await q.click('[data-a="start"][data-k="evening"]'); await q.click('[data-a="stepdone"]'); await q.click('[data-a="stepdone"]');
+    if (await q.$('[data-a="w-ok"]')) errs.push('evening bonus time offered at 21:00 with bedtime 20:30');
+    if (!(await q.$('[data-a="w-ready"]'))) errs.push('evening after bedtime: no meal-wait screen');
+    await q.click('[data-a="w-ready"]');
+    for (let i = 0; i < 20; i++) { if (await q.$('[data-a="x-yes"]')) errs.push('extra stage offered in a practice run'); const t = await q.$('[data-a="pickunit"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
+    await q.context().close();
+  }
+
+  // 4. play runs into the goal: automatic warning at 2 min of spare left, automatic stop call at 0
+  {
+    const p = await open('light', '2026-12-07T07:20:00');
+    await toWait(p); // 40 min to go, 25 planned -> 15 spare
+    if (!(await p.$('[data-a="w-ok"]'))) errs.push('bonus time not offered with 15 min spare');
+    await p.click('[data-a="w-ok"]'); await tickNow(p);
+    const t = await p.textContent('#wplay'); const m = /あと (\d+)ふんまで/.exec(t);
+    if (!m || +m[1] < 14 || +m[1] > 15) errs.push('play limit text: ' + t);
+    await p.clock.fastForward(13.5 * 60000); await tickNow(p);
+    if (!/もうすぐ/.test(await p.textContent('h1'))) errs.push('no automatic warning: ' + await p.textContent('h1'));
+    await p.clock.fastForward(2 * 60000); await tickNow(p);
+    if (!/じかんに なったよ/.test(await p.textContent('h1')) || !/じかんになったよ/.test(await lastSaid(p))) errs.push('no automatic stop: ' + await p.textContent('h1'));
+    await p.clock.fastForward(5000); await p.click('[data-a="w-stop"]');
+    if (!/ボーナス/.test(await lastSaid(p))) errs.push('quick stop after the automatic call not rewarded');
+    // time is up but the meal is not ready: wait at the table, then breakfast
+    if (!/ごはん まち/.test(await p.textContent('h1')) || !/すぐ やめられた/.test(await p.textContent('.panel'))) errs.push('no meal wait after time-up');
+    await p.click('[data-a="w-ready"]');
+    if (!/あさごはん/.test(await p.textContent('.step-name'))) errs.push('ready after time-up did not start breakfast');
     await p.context().close();
   }
 

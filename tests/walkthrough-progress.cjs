@@ -27,7 +27,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
       await p.click(`[data-a="start"][data-k="${k}"]`);
       if (await p.$('[data-p="0"]')) await p.click('[data-p="0"]');
       let first = true;
-      while (await p.$('[data-a="stepdone"], [data-a="w-skip"], [data-a="x-no"], [data-a="pickunit"]')) { const sk = await p.$('[data-a="w-skip"], [data-a="x-no"], [data-a="pickunit"]'); if (sk) { await sk.click(); continue; } if (first && slowMin) await p.clock.fastForward(slowMin * 60000); first = false; await p.click('[data-a="stepdone"]'); }
+      while (await p.$('[data-a="stepdone"], [data-a="w-skip"], [data-a="w-ready"], [data-a="x-no"], [data-a="pickunit"]')) { const sk = await p.$('[data-a="w-skip"], [data-a="w-ready"], [data-a="x-no"], [data-a="pickunit"]'); if (sk) { await sk.click(); continue; } if (first && slowMin) await p.clock.fastForward(slowMin * 60000); first = false; await p.click('[data-a="stepdone"]'); }
     };
     await run('morning', 9);
     if (await p.$('.promise')) errs.push('reward shown after 1 sticker');

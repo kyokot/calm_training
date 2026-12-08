@@ -66,7 +66,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="start"][data-k="morning"]'); await tickNow(p);
     if (await slackMin(p)) errs.push('spare shown when behind');
     for (let i = 0; i < 2; i++) { await p.clock.fastForward(10 * 60000); await p.click('[data-a="stepdone"]'); }
-    await p.click('[data-a="w-skip"]');
+    if (!/ごはん まち/.test(await p.textContent('h1'))) errs.push('no meal-wait screen when behind');
+    await p.click('[data-a="w-ready"]');
     await tickNow(p);
     if (await p.isVisible('#plus')) errs.push('plus button shown without spare time');
     await p.clock.fastForward(12 * 60000); await p.click('[data-a="stepdone"]');
