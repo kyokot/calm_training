@@ -232,7 +232,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
         { id: 'p4', icon: '🤝', label: 'てを つないで もんを でる', min: 2 } ] }
     },
     settings: { voice: true, sound: true },
-    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }, lastRun: null, ver: 4
+    avatar: '🐰', log: {}, stats: {}, run: null, reward: { text: '', every: 10 }, lastRun: null, ver: 4, savedAt: 0
   };
   var ORDER = ['morning', 'evening', 'pickup'];
 
@@ -272,14 +272,89 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     d.ver = DEF.ver;
     return d;
   }
+  var freshLocal = false; // true when this browser had nothing saved (first visit, or its storage was wiped)
   function load() {
     try { var d = hydrate(JSON.parse(localStorage.getItem(KEY))); if (d) return d; } catch (e) {}
-    return clone(DEF);
+    freshLocal = true; return clone(DEF);
   }
   function storageOk() { try { localStorage.setItem(KEY + '-probe', '1'); localStorage.removeItem(KEY + '-probe'); return true; } catch (e) { return false; } }
   function exportText() { var c = clone(S); c.run = null; c.lastRun = null; return JSON.stringify(c); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { S.savedAt = Date.now(); saveLocal(); syncSoon(); }
   var S = load();
+
+  /* ---- account backup (db capability) ----
+     The Claude app can wipe browser storage when it restarts, so the state is also kept in this
+     viewer's own private area of the artifact's database: "main" (everything but the log) and one
+     document per month of the log ("log-YYYY-MM"), each holding a JSON string. Logs are merged day by
+     day, so stickers are never lost to a newer save from another device or a wiped browser. */
+  var SYNC = { state: 'off', db: null, id: null, sent: {}, timer: 0, busy: false, again: false, at: 0, err: '' };
+  function splitState() {
+    var c = clone(S), months = {};
+    for (var d in c.log) { var m = d.slice(0, 7); (months[m] = months[m] || {})[d] = c.log[d]; }
+    c.log = {}; return { main: JSON.stringify(c), months: months };
+  }
+  function syncSoon() { if (SYNC.state !== 'ready') return; clearTimeout(SYNC.timer); SYNC.timer = setTimeout(flushSync, 1500); }
+  function flushSync() {
+    clearTimeout(SYNC.timer);
+    if (SYNC.state !== 'ready' || !S.savedAt) return;
+    if (SYNC.busy) { SYNC.again = true; return; }
+    var sp = splitState(), col = SYNC.db.collection('data/users/' + SYNC.id), jobs = [];
+    if (SYNC.sent.main !== sp.main) jobs.push(['main', { savedAt: S.savedAt, json: sp.main }, sp.main]);
+    for (var m in sp.months) { var j = JSON.stringify(sp.months[m]); if (SYNC.sent['log-' + m] !== j) jobs.push(['log-' + m, { json: j }, j]); }
+    for (var k in SYNC.sent) if (k.indexOf('log-') === 0 && !sp.months[k.slice(4)] && SYNC.sent[k] !== '{}') jobs.push([k, { json: '{}' }, '{}']); // a month emptied by undo or reset
+    if (!jobs.length) return;
+    SYNC.busy = true;
+    jobs.reduce(function (pr, jb) { return pr.then(function () { return col.doc(jb[0]).set(jb[1]).then(function () { SYNC.sent[jb[0]] = jb[2]; }); }); }, Promise.resolve())
+      .then(function () { SYNC.at = Date.now(); SYNC.err = ''; }, function (e) { SYNC.err = (e && e.code) || 'error'; })
+      .then(function () { SYNC.busy = false; if (view === 'parent') { var el = document.getElementById('sync-st'); if (el) el.textContent = syncText(); } if (SYNC.again) { SYNC.again = false; flushSync(); } });
+  }
+  function syncText() {
+    if (SYNC.state === 'ready') return SYNC.err ? 'アカウントへの保存に失敗しました（' + SYNC.err + '）。しばらくすると自動でもう一度保存します。' :
+      'アカウントにも保存しています' + (SYNC.at ? '（最後の保存 ' + hhmm(SYNC.at) + '）' : '') + '。アプリを再起動しても、同じアカウントで開けば記録が戻ります。';
+    if (SYNC.state === 'loading') return 'アカウントの保存先を確認しています…';
+    if (SYNC.state === 'unreachable') return 'アカウントの保存先に届きません。通信が戻ると自動でつながります。';
+    return 'この画面ではアカウントに保存できません（ログインしていない、または閲覧のみ）。記録はこのブラウザだけにあります。';
+  }
+  // Apply what the account holds: the newer save wins for settings, every day of the log is kept.
+  function applyRemote(main, months) {
+    var remote = null; try { remote = JSON.parse(main.json); } catch (e) {}
+    var rlog = {}; for (var m in months) { try { var o = JSON.parse(months[m]); for (var d in o) rlog[d] = o[d]; } catch (e) {} }
+    var remoteNewer = remote && (freshLocal || (main.savedAt || 0) > (S.savedAt || 0));
+    var base = remoteNewer ? hydrate(Object.assign(remote, { log: {} })) : S;
+    if (!base) return false;
+    var older = remoteNewer ? S.log : rlog, newer = remoteNewer ? rlog : S.log, log = {};
+    [older, newer].forEach(function (L) { for (var d in L) { log[d] = log[d] || {}; for (var k in L[d]) log[d][k] = L[d][k]; } });
+    var changed = remoteNewer || JSON.stringify(log) !== JSON.stringify(S.log);
+    base.log = log; if (remoteNewer) base.savedAt = main.savedAt || Date.now();
+    S = base; saveLocal();
+    return changed;
+  }
+  function startSync() {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    SYNC.state = 'loading';
+    Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
+      if (!r[0] || !r[1]) { SYNC.state = 'off'; return; }
+      SYNC.db = r[0];
+      return r[1].id().then(function (id) { if (!id) { SYNC.state = 'off'; return; } SYNC.id = id; return pull(0); });
+    }).catch(function () { SYNC.state = 'off'; });
+  }
+  function pull(tries) {
+    var timeout = new Promise(function (res) { setTimeout(function () { res('timeout'); }, 10000); });
+    return Promise.race([SYNC.db.collection('data/users/' + SYNC.id).get(), timeout]).then(function (qs) {
+      // An unconfirmed (cached) or missing answer is not proof that nothing is stored: never push over it.
+      if (qs === 'timeout' || qs.metadata.fromCache) { SYNC.state = 'unreachable'; if (tries < 20) setTimeout(function () { pull(tries + 1); }, 15000); return; }
+      var main = null, months = {};
+      qs.docs.forEach(function (d) { var b = d.data(); if (!b) return; if (d.id === 'main') main = b; else if (d.id.indexOf('log-') === 0) { months[d.id] = b.json; SYNC.sent[d.id] = b.json; } });
+      if (main) SYNC.sent.main = main.json;
+      var changed = main ? applyRemote(main, months) : false;
+      SYNC.state = 'ready'; freshLocal = false;
+      if (changed && !(view === 'run' && S.run)) { if (view !== 'parent') V = {}; render(); }
+      flushSync(); // pushes local changes the account does not have yet (nothing when they match)
+    }, function (e) { SYNC.err = (e && e.code) || 'error'; SYNC.state = 'unreachable'; if (tries < 20) setTimeout(function () { pull(tries + 1); }, 15000); });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSync(); });
+  window.addEventListener('pagehide', flushSync);
   var app = document.getElementById('app');
   var view = 'home', V = {}; // V: per-view scratch state
 
@@ -850,6 +925,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
       '<button class="mini danger" data-a="reset">' + (V.reset ? 'もう一度押すと、すべて初期状態に戻ります' : 'すべて初期状態に戻す') + '</button></div>';
     s += '<div class="panel stack"><h2>バックアップ</h2>' +
       '<p class="' + (storageOk() ? 'muted' : 'danger') + '">' + (storageOk() ? 'この端末のブラウザに保存できています。' : 'このブラウザでは保存ができません（プライベートウィンドウなど）。閉じると記録が消えます。') + '</p>' +
+      '<p class="' + (SYNC.state === 'ready' && !SYNC.err ? 'muted' : 'danger') + '" id="sync-st">' + syncText() + '</p>' +
       '<p class="muted">設定とシールの記録を 1 つの文字列にします。メモアプリなどに貼り付けて保管しておくと、別の端末やブラウザに移したり、消えたときに戻したりできます。</p>' +
       '<button class="mini" data-a="bk-out">書き出す</button>' +
       (V.bk ? '<textarea id="bk-text" readonly rows="5" aria-label="書き出した文字列">' + esc(exportText()) + '</textarea><div class="row"><button class="mini" data-a="bk-copy">コピー</button><span class="muted" id="bk-copied"></span></div>' : '') +
@@ -1062,6 +1138,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && (view === 'run' || view === 'countdown')) wake(); });
 
   render();
+  startSync();
 })();
 </script>
 </body>
