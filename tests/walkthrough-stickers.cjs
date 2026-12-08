@@ -23,6 +23,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     for (let g = 0; g < 10; g++) { const t = await p.$('[data-a="w-skip"], [data-a="w-ready"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
     const newst = await p.$$eval('.newst', xs => xs.map(x => x.textContent));
     if (newst.length !== 1 || !/NEW/.test(newst[0])) errs.push('done screen stickers: ' + JSON.stringify(newst));
+    // 2 old stickers + 1 new = 3: the second companion unlocks
+    if (!/あたらしい なかま/.test(await p.textContent('.panel')) || !/🐻/.test(await p.textContent('.panel'))) errs.push('new companion not announced');
     await shot('done');
     const st = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1')).log['2026-12-08'].morning.st);
     if (!st || st.length !== 1) errs.push('sticker not saved: ' + JSON.stringify(st));
@@ -39,6 +41,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     // collection book: 3 of N collected, rest shown as silhouettes
     const z = await p.$$eval('.zukan span', xs => [xs.length, xs.filter(x => !x.classList.contains('sil')).length]);
     if (z[0] < 150 || z[1] < 2 || z[1] > 3) errs.push('zukan counts: ' + z);
+    if (!/2 \/ 50/.test(await p.textContent('#app'))) errs.push('companion count missing');
+    if ((await p.$$('.avatars button')).length !== 50) errs.push('companion buttons');
     await shot('book');
     const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) errs.push(scheme + ' overflow ' + o);
     // month navigation: back to November and forward again; no going past this month
