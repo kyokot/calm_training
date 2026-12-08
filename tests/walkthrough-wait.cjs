@@ -117,18 +117,35 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="undo"]');
     if (!(await p.$('[data-a="w-ready"]'))) errs.push('undo did not return to meal wait');
     await p.context().close();
+    // evening started after bedtime: a practice run, so neither the bedtime bonus time nor the extra stage appears
     const q = await open('light', '2026-12-07T21:00:00');
-    await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('junbi-v1') || 'null'); });
-    // switch the evening bonus time on, then start after bedtime
-    const g = await q.$('#parent-gate'); await g.scrollIntoViewIfNeeded(); const bb = await g.boundingBox();
-    await q.mouse.move(bb.x + 20, bb.y + 20); await q.mouse.down(); await q.clock.fastForward(1500); await q.mouse.up();
-    await q.check('#wo-evening'); await q.click('[data-a="home"]');
-    await q.click('[data-a="start"][data-k="evening"]'); await q.click('[data-a="stepdone"]'); await q.click('[data-a="stepdone"]');
-    if (await q.$('[data-a="w-ok"]')) errs.push('evening bonus time offered at 21:00 with bedtime 20:30');
-    if (!(await q.$('[data-a="w-ready"]'))) errs.push('evening after bedtime: no meal-wait screen');
-    await q.click('[data-a="w-ready"]');
-    for (let i = 0; i < 20; i++) { if (await q.$('[data-a="x-yes"]')) errs.push('extra stage offered in a practice run'); const t = await q.$('[data-a="pickunit"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
+    await q.click('[data-a="start"][data-k="evening"]');
+    for (let i = 0; i < 20; i++) {
+      if (await q.$('[data-a="w-ok"]')) errs.push('bonus time offered at 21:00 with bedtime 20:30');
+      if (await q.$('[data-a="x-yes"]')) errs.push('extra stage offered in a practice run');
+      const t = await q.$('[data-a="pickunit"], [data-a="x-no"], [data-a="w-skip"], [data-a="stepdone"]'); if (!t) break; await t.click();
+    }
+    if (!/さいごまで|ぴったり/.test(await q.textContent('h1'))) errs.push('practice evening did not finish');
     await q.context().close();
+  }
+
+  // 3b. bedtime bonus time: after the water, "おしまい" words, no meal wait, then bed
+  {
+    const p = await open('light', '2026-12-07T19:00:00');
+    await p.click('[data-a="start"][data-k="evening"]');
+    for (let i = 0; i < 20; i++) { if (await p.$('[data-a="w-ok"]')) break; const t = await p.$('[data-a="pickunit"], [data-a="x-no"], [data-a="stepdone"]'); if (!t) break; await t.click(); }
+    if (!(await p.$('[data-a="w-ok"]'))) errs.push('no bedtime bonus time');
+    else {
+      if (!/おしまい/.test(await p.textContent('.promise')) || /ごはん/.test(await p.textContent('.panel'))) errs.push('bedtime bonus uses meal words');
+      await p.screenshot({ path: `${out}/w-bed-commit.png`, fullPage: true });
+      await p.click('[data-a="w-ok"]'); await p.clock.fastForward(2 * 60000);
+      await p.click('[data-a="w-call"]');
+      if (!/おしまい/.test(await p.textContent('h1')) || !/おしまいだよ/.test(await lastSaid(p))) errs.push('bedtime call words: ' + await p.textContent('h1'));
+      await p.clock.fastForward(5000); await p.click('[data-a="w-stop"]');
+      if (!/おふとん/.test(await p.textContent('.step-name'))) errs.push('bedtime stop did not go to bed: ' + await p.textContent('.step-name'));
+      if (!/ボーナス/.test(await lastSaid(p))) errs.push('bedtime quick stop not rewarded');
+    }
+    await p.context().close();
   }
 
   // 4. play runs into the goal: automatic warning at 2 min of spare left, automatic stop call at 0
