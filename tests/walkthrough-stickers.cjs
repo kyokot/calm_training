@@ -31,11 +31,19 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     else if (!newst[0].startsWith(st[0])) errs.push('shown sticker differs from saved');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
     // calendar: today selected, Dec 2 has two stickers (one normal + one rare) derived for the old entry
-    if (!/2026ねん 12がつ/.test(await p.textContent('h2'))) errs.push('month title');
+    if (!/2026ねん 12がつ/.test(await p.textContent('#calm'))) errs.push('month title');
     if (!(await p.textContent('#day')).includes(st[0])) errs.push('today detail lacks the sticker');
     const d2 = await p.textContent('[data-d="2026-12-02"] .e');
     if ([...d2].filter(c => c.trim()).length < 2) errs.push('old entry has no stickers: ' + d2);
+    // accordions: calendar open, collection book and companions folded; opening one survives tapping a day
+    const openOf = k => p.$eval(`details[data-acc="${k}"]`, d => d.open);
+    if (!(await openOf('cal')) || (await openOf('zukan')) || (await openOf('av'))) errs.push('default accordion state');
+    await shot('folded');
+    const h = await p.evaluate(() => document.documentElement.scrollHeight); if (h > 1700) errs.push('folded page still tall: ' + h);
+    await p.click('details[data-acc="zukan"] > summary');
+    await p.click('details[data-acc="zどうぶつ"] > summary');
     await p.click('[data-d="2026-12-02"]');
+    if (!(await openOf('zukan')) || !(await openOf('zどうぶつ'))) errs.push('accordion closed after tapping a day');
     if (!/12がつ 2にち/.test(await p.textContent('#day')) || !/💎/.test(await p.textContent('#day'))) errs.push('day detail: ' + await p.textContent('#day'));
     if (!/ぜんぶで 3まい/.test(await p.textContent('#app'))) errs.push('total');
     // collection book: 3 of N collected, rest shown as silhouettes
@@ -43,11 +51,12 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     if (z[0] < 150 || z[1] < 2 || z[1] > 3) errs.push('zukan counts: ' + z);
     if (!/2 \/ 50/.test(await p.textContent('#app'))) errs.push('companion count missing');
     if ((await p.$$('.avatars button')).length !== 50) errs.push('companion buttons');
+    await p.click('details[data-acc="av"] > summary');
     await shot('book');
     const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) errs.push(scheme + ' overflow ' + o);
     // month navigation: back to November and forward again; no going past this month
     await p.click('[data-a="calmo"][data-v="-1"]');
-    if (!/11がつ/.test(await p.textContent('h2'))) errs.push('prev month');
+    if (!/11がつ/.test(await p.textContent('#calm'))) errs.push('prev month');
     await p.click('[data-a="calmo"][data-v="1"]');
     if (!(await p.isDisabled('[data-a="calmo"][data-v="1"]'))) errs.push('next month not disabled');
     await ctx.close();

@@ -106,6 +106,14 @@ th:first-child, td:first-child { text-align: left; }
 .cal button.today { border: 2px solid var(--go); }
 .cal button.sel { box-shadow: 0 0 0 3px color-mix(in srgb, var(--go) 40%, transparent); }
 .cal .blank { min-height: 58px; }
+details.acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+details.acc > summary::-webkit-details-marker { display: none; }
+details.acc > summary h2, details.acc > summary h3 { margin: 0; flex: 1; }
+details.acc > summary::after { content: '▾'; font-size: 1.2rem; color: var(--muted); transition: transform 0.2s; }
+details.acc:not([open]) > summary::after { transform: rotate(-90deg); }
+details.acc > summary .peek { font-size: 1.4rem; letter-spacing: 2px; }
+details.sub { border-top: 1px solid var(--line); padding-top: 4px; }
+details.acc[open] > summary { margin-bottom: 8px; }
 .zukan { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
 .zukan span { font-size: 1.8rem; text-align: center; line-height: 1.4; }
 .zukan .sil { filter: var(--sil); opacity: 0.16; }
@@ -659,7 +667,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     if (!S.reward.text) return '';
     var ev = S.reward.every, have = total % ev, got = Math.floor(total / ev), dots = '';
     for (var i = 0; i < ev; i++) dots += '<i class="' + (i < have ? 'on' : '') + '"></i>';
-    return '<div class="panel stack"><h2>🎁 ごほうび</h2><p>' + esc(S.reward.text) + '</p><div class="dots" style="justify-content:flex-start">' + dots + '</div>' +
+    return '<div class="stack"><p>' + esc(S.reward.text) + '</p><div class="dots" style="justify-content:flex-start">' + dots + '</div>' +
       '<p class="muted">あと ' + (ev - have) + 'まい' + (got ? '・これまでに ' + got + 'かい ゲット' : '') + '</p></div>';
   }
 
@@ -703,6 +711,12 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
   }
 
   /* ---- sticker book ---- */
+  // Which sticker-book sections are open; kept while the app is open so tapping a day does not fold them.
+  var ACC = { cal: true, rw: true };
+  function acc(key, cls, head, body) {
+    return '<details class="acc ' + cls + '" data-acc="' + key + '"' + (ACC[key] ? ' open' : '') + '><summary>' + head + '</summary>' + body + '</details>';
+  }
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.acc) ACC[d.dataset.acc] = d.open; }, true);
   VIEWS.stickers = function () {
     var total = totalStickers(), un = unlocked(), have = collected();
     var now = new Date(), off = V.mo || 0, first = new Date(now.getFullYear(), now.getMonth() + off, 1), y = first.getFullYear(), m = first.getMonth();
@@ -722,19 +736,24 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
     });
     var nHave = 0, zukan = SERIES.map(function (x) {
       var got = x.l.filter(function (c) { return have[c]; }).length; nHave += got;
-      return '<h3>' + esc(x.n) + ' <span class="muted">' + got + ' / ' + x.l.length + '</span></h3><div class="zukan">' +
-        x.l.map(function (c) { return have[c] ? '<span title="' + have[c] + 'まい">' + c + '</span>' : '<span class="sil" aria-label="まだ">' + c + '</span>'; }).join('') + '</div>';
+      var peek = x.l.filter(function (c) { return have[c]; }).slice(0, 4).join('');
+      return acc('z' + x.n, 'sub', '<h3>' + esc(x.n) + ' <span class="muted">' + got + ' / ' + x.l.length + (got === x.l.length ? ' 🎉' : '') + '</span></h3><span class="peek">' + peek + '</span>',
+        '<div class="zukan">' + x.l.map(function (c) { return have[c] ? '<span title="' + have[c] + 'まい">' + c + '</span>' : '<span class="sil" aria-label="まだ">' + c + '</span>'; }).join('') + '</div>');
     }).join('');
     var av = AVATARS.map(function (a, i) { return i < un ? '<button class="' + (a === S.avatar ? 'sel' : '') + '" data-a="avatar" data-v="' + a + '">' + a + '</button>' : '<button disabled aria-label="まだ"><span class="sil">' + a + '</span></button>'; }).join('');
     var need = un < AVATARS.length ? 3 - (total % 3) : 0;
-    return back() + '<div class="panel stack"><div class="row spread"><h1>シールちょう</h1><span>ぜんぶで ' + total + 'まい</span></div>' +
-      '<div class="row spread"><button class="mini" data-a="calmo" data-v="-1" aria-label="まえの つき">◀</button><h2>' + y + 'ねん ' + (m + 1) + 'がつ</h2><button class="mini" data-a="calmo" data-v="1" aria-label="つぎの つき"' + (off >= 0 ? ' disabled' : '') + '>▶</button></div>' +
+    var rw = rewardPanel(total);
+    return back() + '<div class="row spread"><h1>シールちょう</h1><span>ぜんぶで ' + total + 'まい</span></div>' +
+      '<div class="panel stack">' + acc('cal', '', '<h2>📅 カレンダー</h2>',
+      '<div class="stack"><div class="row spread"><button class="mini" data-a="calmo" data-v="-1" aria-label="まえの つき">◀</button><h2 id="calm">' + y + 'ねん ' + (m + 1) + 'がつ</h2><button class="mini" data-a="calmo" data-v="1" aria-label="つぎの つき"' + (off >= 0 ? ' disabled' : '') + '>▶</button></div>' +
       '<div class="cal" id="cal">' + cells + '</div>' +
       '<div id="day"><h3>' + (+sp[1]) + 'がつ ' + (+sp[2]) + 'にち</h3>' + (det || '<p class="muted">この ひは まだ シールが ないよ</p>') + '</div>' +
-      '<p class="muted">⭐ じかん ぴったり　🌈 さいごまで できた　💎 エクストラ クリア　⚡ すぐ やめられた</p></div>' +
-      '<div class="panel stack"><div class="row spread"><h2>シール ずかん</h2><span>' + nHave + ' / ' + (NORMAL.length + RARE.length) + 'しゅるい</span></div>' +
-      '<p class="muted">くろい シールは まだ もっていない シール。キラキラは ボーナスで もらえるよ</p>' + zukan + '</div>' +
-      '<div class="panel stack"><div class="row spread"><h2>なかまを えらぶ</h2><span>' + un + ' / ' + AVATARS.length + '</span></div><div class="row avatars">' + av + '</div>' + (need ? '<p class="muted">あと ' + need + 'まいで あたらしい なかま</p>' : '') + '</div>' + rewardPanel(total);
+      '<p class="muted">⭐ じかん ぴったり　🌈 さいごまで できた　💎 エクストラ クリア　⚡ すぐ やめられた</p></div>') + '</div>' +
+      (rw ? '<div class="panel stack">' + acc('rw', '', '<h2>🎁 ごほうび</h2>', rw) + '</div>' : '') +
+      '<div class="panel stack">' + acc('zukan', '', '<h2>📖 シール ずかん</h2><span>' + nHave + ' / ' + (NORMAL.length + RARE.length) + '</span>',
+      '<div class="stack"><p class="muted">くろい シールは まだ もっていない シール。キラキラは ボーナスで もらえるよ</p>' + zukan + '</div>') + '</div>' +
+      '<div class="panel stack">' + acc('av', '', '<h2>🐾 なかま</h2><span class="peek">' + S.avatar + '</span><span>' + un + ' / ' + AVATARS.length + '</span>',
+      '<div class="stack"><div class="row avatars">' + av + '</div>' + (need ? '<p class="muted">あと ' + need + 'まいで あたらしい なかま</p>' : '') + '</div>') + '</div>';
   };
 
   /* ---- parent settings ---- */
