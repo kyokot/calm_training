@@ -25,7 +25,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const hint = await p.textContent('#hint'); if (!/そろそろ/.test(hint)) errs.push('overrun hint missing: ' + hint);
     // leave and resume
     await p.click('[data-a="home"]'); await p.click('[data-a="resume"]');
-    for (let i = 0; i < 3; i++) { for (const sk of ['w-skip', 'w-ready', 'x-no']) if (await p.$(`[data-a="${sk}"]`)) await p.click(`[data-a="${sk}"]`); await p.click('[data-a="stepdone"]'); await p.clock.fastForward(60000); }
+    for (let i = 0; i < 5; i++) { for (const sk of ['w-skip', 'w-ready', 'x-no']) if (await p.$(`[data-a="${sk}"]`)) await p.click(`[data-a="${sk}"]`); await p.click('[data-a="stepdone"]'); await p.clock.fastForward(60000); }
     const h1 = await p.textContent('h1'); if (!/ぴったり/.test(h1)) errs.push('done title: ' + h1);
     await shot('done');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
@@ -72,10 +72,10 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await shot('parent'); await ovf('parent');
     await p.fill('#mn-m2', '15'); await p.dispatchEvent('#mn-m2', 'change');
     await p.click('[data-a="add"][data-k="morning"]');
-    await p.click('[data-a="mv"][data-k="morning"][data-i="4"][data-d="-1"]');
+    await p.click('[data-a="mv"][data-k="morning"][data-i="6"][data-d="-1"]');
     await p.reload();
     const st = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1')));
-    if (st.routines.morning.steps[1].min !== 15 || st.routines.morning.steps.length !== 5 || st.routines.morning.steps[3].label !== 'あたらしい ステップ') errs.push('persist: ' + JSON.stringify(st.routines.morning.steps));
+    if (st.routines.morning.steps[1].min !== 15 || st.routines.morning.steps.length !== 7 || st.routines.morning.steps[5].label !== 'あたらしい ステップ') errs.push('persist: ' + JSON.stringify(st.routines.morning.steps));
     if (!st.stats.morning.m2 || st.stats.morning.m2[0] < 700) errs.push('stats: ' + JSON.stringify(st.stats.morning));
     await ctx.close();
   }

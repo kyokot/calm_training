@@ -44,7 +44,11 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     const st = await p.evaluate(() => JSON.parse(localStorage.getItem('junbi-v1')).log['2026-12-08'].morning.st);
     if (!st || st.length !== 1) errs.push('sticker not saved: ' + JSON.stringify(st));
     else if (!newst[0].startsWith(st[0])) errs.push('shown sticker differs from saved');
+    if (!(await p.$('.faces.invite'))) errs.push('faces not inviting');
     await p.click('[data-f="2"]'); await p.click('[data-a="help"][data-v="0"]');
+    // the sticker book opens with today's stickers on top
+    if (!(await p.$('#got')) || !(await p.textContent('#got')).includes(st[0])) errs.push('sticker book does not show what was just earned');
+    await shot('got');
     // calendar: today selected, Dec 2 has two stickers (one normal + one rare) derived for the old entry
     if (!/2026ねん 12がつ/.test(await p.textContent('#calm'))) errs.push('month title');
     if (!(await p.textContent('#day')).includes(st[0])) errs.push('today detail lacks the sticker');

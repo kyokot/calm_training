@@ -150,7 +150,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
 
   // 4. play runs into the goal: automatic warning at 2 min of spare left, automatic stop call at 0
   {
-    const p = await open('light', '2026-12-07T07:20:00');
+    const p = await open('light', '2026-12-07T07:16:00');
     await toWait(p); // 40 min to go, 25 planned -> 15 spare
     if (!(await p.$('[data-a="w-ok"]'))) errs.push('bonus time not offered with 15 min spare');
     await p.click('[data-a="w-ok"]'); await tickNow(p);

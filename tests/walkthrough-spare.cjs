@@ -20,7 +20,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
 
   // 1. early start: 60 min to the goal, 40 planned -> 20 spare
   for (const scheme of ['light', 'dark']) {
-    const p = await open('2026-12-03T07:00:00', scheme);
+    const p = await open('2026-12-03T06:56:00', scheme);
     const shot = n => p.screenshot({ path: `${out}/s-${scheme}-${n}.png`, fullPage: true });
     await p.click('[data-a="start"][data-k="morning"]'); await tickNow(p);
     let s = await slackMin(p); if (s < 19 || s > 20) errs.push('initial spare: ' + s);
@@ -36,8 +36,13 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     if (/そろそろ/.test(await p.textContent('#hint'))) errs.push('extended step reported as over at 21.5 of 23 min');
     await p.clock.fastForward(2 * 60000); await p.waitForTimeout(30);
     if (!/そろそろ/.test(await p.textContent('#hint'))) errs.push('extended step not over at 23.5 min');
+    await p.click('[data-a="stepdone"]');
+    // after breakfast: wash hands, then rinse
+    if (!/てを あらう/.test(await p.textContent('.step-name'))) errs.push('no hand washing after breakfast: ' + await p.textContent('.step-name'));
+    await p.click('[data-a="stepdone"]');
+    if (!/ぶくぶく うがい/.test(await p.textContent('.step-name'))) errs.push('no rinsing after hand washing');
     await p.click('[data-a="stepdone"]'); await tickNow(p);
-    // 07:24, 36 min left, 5 planned -> offer
+    // 07:20, 40 min left, 5 planned -> offer
     if (!(await p.$('[data-a="x-yes"]'))) errs.push('no extra stage offer');
     if (!/くもん/.test(await p.textContent('.step-name'))) errs.push('offer does not name the extra stage');
     await shot('offer');
@@ -71,8 +76,7 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await tickNow(p);
     if (await p.isVisible('#plus')) errs.push('plus button shown without spare time');
     await p.clock.fastForward(12 * 60000); await p.click('[data-a="stepdone"]');
-    if (await p.$('[data-a="x-yes"]')) errs.push('offer shown without spare time');
-    await p.click('[data-a="stepdone"]');
+    for (let i = 0; i < 3; i++) { if (await p.$('[data-a="x-yes"]')) errs.push('offer shown without spare time'); await p.click('[data-a="stepdone"]'); }
     const done = await p.textContent('.panel');
     if (/ボーナス/.test(done) || !/さいごまで/.test(done) || !/1まい/.test(done)) errs.push('late done: ' + done.slice(0, 100));
     await p.context().close();
@@ -86,6 +90,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="w-skip"]'); await tickNow(p);
     if (!(await p.isVisible('#plus'))) errs.push('migrated breakfast is not flexible');
     await p.click('[data-a="stepdone"]');
+    if (!/てを あらう/.test(await p.textContent('.step-name'))) errs.push('migration did not add hand washing');
+    await p.click('[data-a="stepdone"]'); await p.click('[data-a="stepdone"]');
     if (!(await p.$('[data-a="x-no"]'))) errs.push('migrated routine has no extra stage');
     await p.click('[data-a="x-no"]');
     if (!/じゅんび/.test(await p.textContent('.step-name'))) errs.push('decline did not continue');
@@ -101,7 +107,8 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="home"]');
     st = await state(p);
     if (st.routines.morning.extra.on || st.routines.evening.extra.label !== 'えにっき') errs.push('extra settings not saved');
-    await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="w-skip"]'); await p.click('[data-a="stepdone"]');
+    await p.click('[data-a="start"][data-k="morning"]'); await p.click('[data-a="w-skip"]');
+    for (let i = 0; i < 3; i++) await p.click('[data-a="stepdone"]');
     if (await p.$('[data-a="x-yes"]')) errs.push('offer shown although switched off');
     await p.context().close();
   }

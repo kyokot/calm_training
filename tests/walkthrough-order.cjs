@@ -63,9 +63,13 @@ const url = process.argv[3] || 'file://' + path.resolve(__dirname, '..', 'index.
     await p.click('[data-a="stepdone"]');
     if (!/ぴったり|さいごまで/.test(await p.textContent('h1'))) errs.push('not finished');
     // undo after finishing: back to the last step, sticker removed
-    if (!(await p.$('[data-a="undo-done"]'))) errs.push('no undo on done screen');
+    if (!(await p.$('#undo-hold'))) errs.push('no undo on done screen');
     await shot('done');
-    await p.click('[data-a="undo-done"]');
+    // a child's quick tap does nothing; an adult's long press reopens the last step
+    await p.click('#undo-hold');
+    if (!/ぴったり|さいごまで/.test(await p.textContent('h1'))) errs.push('a short tap undid the finish');
+    { const u = await p.$('#undo-hold'); await u.scrollIntoViewIfNeeded(); const bb = await u.boundingBox();
+      await p.mouse.move(bb.x + 10, bb.y + 10); await p.mouse.down(); await p.clock.fastForward(1700); await p.mouse.up(); }
     if (!/おふとん/.test(await name(p))) errs.push('undo-done did not reopen the last step');
     let st = await state(p);
     if (Object.keys(st.log).length) errs.push('log entry kept after undo-done');
